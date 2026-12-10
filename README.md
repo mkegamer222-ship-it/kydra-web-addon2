@@ -62,16 +62,18 @@ Para executar o backend *sem* um serviço Python externo, seria necessário rees
 
    O script de deploy sempre gera `cloudflare/pages/public` antes de executar `wrangler pages deploy`, evitando que o Wrangler procure uma pasta de assets inexistente. O diretório `functions/` na raiz é detectado pelo Pages e contém o proxy da API. Se usar o Pages conectado ao Git pelo dashboard, use o preset **None**, raiz `/`, build command `python scripts/build_cloudflare_pages.py` e output directory `cloudflare/pages/public`; deixe o Pages fazer o deploy e não configure `wrangler deploy` como deploy command. Defina `KYDRA_ORIGIN` nas variáveis/secrets de Functions para Preview e Production.
 
-   **Importante:** `wrangler deploy` sem `pages` é o comando genérico de Workers. Ele não publica um projeto Pages; pode exibir uma pergunta sobre a pasta `functions/` e, no modo não interativo, escolher `no`. Isso leva ao erro de assets não encontrados porque `cloudflare/pages/public` é gerado e ignorado pelo Git. Para Pages use `wrangler pages deploy` (o script acima); para publicar somente o gateway Worker, use o comando explícito com `wrangler.worker.jsonc` mostrado abaixo.
+   **Importante:** `wrangler deploy` sem `pages` é o comando de Workers e não publica um projeto Pages. Sem um arquivo Wrangler padrão, ele pode perguntar se `functions/` indica Pages e escolher `no` em builds não interativos; em seguida procura assets estáticos que não existem porque `cloudflare/pages/public` é gerado e ignorado pelo Git. O arquivo padrão `wrangler.jsonc` agora aponta para o gateway Worker para que builds de Worker não façam essa detecção ambígua. Para Pages use sempre `wrangler pages deploy` (o script acima) e as configurações Pages do dashboard.
 
 ### Publicar o gateway como Worker
 
-O Worker independente não publica a home estática; ele encaminha todas as rotas ao backend configurado. Configure `KYDRA_ORIGIN` em **Workers & Pages → Worker → Settings → Variables and Secrets** (ou no `.dev.vars` local) e associe o Worker ao hostname/rota desejado. Como a configuração do Worker tem nome próprio, não omita `--config wrangler.worker.jsonc` no comando de deploy. Em Workers Builds, use o comando de deploy abaixo (não o `wrangler deploy` genérico sem config):
+O Worker independente não publica a home estática; ele encaminha todas as rotas ao backend configurado. Configure `KYDRA_ORIGIN` em **Workers & Pages → Worker → Settings → Variables and Secrets** (ou no `.dev.vars` local) e associe o Worker ao hostname/rota desejado. O `wrangler.jsonc` na raiz é a configuração padrão para Workers Builds e aponta para `cloudflare/worker.js`; assim, o deploy não depende de assets estáticos nem pergunta se `functions/` é uma implantação Pages.
 
 ```sh
-npx wrangler@latest --config wrangler.worker.jsonc dev
-npx wrangler@latest --config wrangler.worker.jsonc deploy
+npx wrangler@latest dev
+npx wrangler@latest deploy
 ```
+
+A configuração equivalente explícita continua disponível em `wrangler.worker.jsonc` (`npx wrangler@latest --config wrangler.worker.jsonc deploy`).
 
 A origem é validada como HTTPS (HTTP só é aceito para `localhost` durante desenvolvimento), e os cabeçalhos de encaminhamento enviados pelo cliente são substituídos pelo gateway. As respostas da API não são armazenadas no cache do subrequest do Worker. O hostname público do Worker também deve ser configurado como `PUBLIC_BASE_URL` no backend para gerar links absolutos coerentes.
 
