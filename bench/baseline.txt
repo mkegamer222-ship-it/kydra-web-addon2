@@ -1,0 +1,9 @@
+== benchmark (baseline) ==
+GET /manifest.json                 p50=  0.228ms  p95=  0.294ms  bytes=    722  enc=-
+GET / (home)                       p50=  0.297ms  p95=  0.367ms  bytes=   7505  enc=-
+GET /health                        p50=  0.193ms  p95=  0.240ms  bytes=     20  enc=-
+GET /meta/series (100 eps)         p50=  0.637ms  p95=  0.730ms  bytes=   8555  enc=-
+GET /stream/movie (id)             p50=  0.244ms  p95=  0.294ms  bytes=    162  enc=-
+GET /catalog busca                 p50=  0.588ms  p95=  0.738ms  bytes=   1051  enc=-
+GET /manifest.json gzip            p50=  0.231ms  p95=  0.368ms  bytes=    722  enc=-
+GET /meta/series gzip              p50=  0.640ms  p95=  0.752ms  bytes=   8555  enc=-

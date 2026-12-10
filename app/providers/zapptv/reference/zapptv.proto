@@ -1,0 +1,955 @@
+syntax = "proto3";
+package zapptv;
+
+message AISubtitleInfo {
+  string language = 1;
+  string label = 2;
+  string url = 4;
+  bool islogin = 6;
+  int32 vipflag = 7;
+  string exoformat = 8;
+}
+
+message AboutInfo {
+  PrivacyPolicy privacypolicy = 1;
+}
+
+message Ad {
+  HomeNotice homenotice = 1;
+  CommonPopup commonpopup = 2;
+  FullScreenLogin fullscreenlogin = 3;
+  HalfScreenLogin halfscreenlogin = 4;
+  HomeQrCode homeqrcode = 5;
+}
+
+message AspectRatioOption {
+  string code = 1;
+  string name = 2;
+}
+
+message AudioTrack {
+  string language = 1;
+  string label = 2;
+}
+
+message BlockContent {
+  repeated ResLiteRow resrows = 1;
+  string title = 2;
+  string description = 3;
+  string bgposterurl = 12;
+}
+
+message BlockInfo {
+  int32 blockid = 1;
+  string blockname = 2;
+  string blocktype = 3;
+  bool isdefault = 4;
+  string style = 5;
+  int32 historyshowtype = 6;
+  string bgnamedefaulturl = 7;
+  string bgnamenormalurl = 8;
+  string bgnamefocusurl = 9;
+}
+
+message BlockInfoList {
+  repeated BlockInfo blocks = 1;
+}
+
+message BootUpNotice {
+  string id = 1;
+  int64 endtime = 2;
+  string contenturl = 3;
+  int64 nowtime = 4;
+  int32 remaintime = 5;
+  int64 starttime = 6;
+  int32 showcount = 7;
+  Jump jump = 8;
+  string name = 9;
+}
+
+message BootUpNoticeList {
+  repeated BootUpNotice bootupnoticelist = 1;
+}
+
+message CategoryList {
+  string category = 1;
+  int32 count = 2;
+  string categoryname = 3;
+}
+
+message ChannelList {
+  repeated ChannelRow channelrows = 1;
+}
+
+message ChannelLiteInfo {
+  string channelid = 1;
+  string channelname = 2;
+  string logourl = 3;
+  int32 channelnum = 4;
+  int32 vipflag = 5;
+  int32 lookbackflag = 6;
+}
+
+message ChannelRow {
+  int32 rowid = 1;
+  string rowname = 2;
+  int32 rowtype = 3;
+  int32 imgwidth = 4;
+  int32 imgheight = 5;
+  repeated ChannelLiteInfo channels = 6;
+}
+
+message CheckEmailResponse {
+  string email = 1;
+  bool exists = 2;
+  string message = 3;
+}
+
+message CommonPopup {
+  string expireurl = 1;
+  string paysuccessurl = 2;
+}
+
+message ContactInfo {
+  string title = 1;
+  string qrcodeurl = 2;
+}
+
+message CountryCode {
+  string code = 1;
+  string name = 2;
+  string flag = 3;
+}
+
+message CountryCodesResponse {
+  repeated CountryCode countrycodes = 1;
+}
+
+message Coupon {
+  string couponid = 1;
+  string coupondescription = 2;
+  string couponlefttagmark = 3;
+  string couponenddate = 4;
+  string coupondiscounttype = 5;
+  string coupondiscountvalue = 6;
+  string couponpackagename = 7;
+}
+
+message CouponNotice {
+  string id = 1;
+  int32 remaintime = 2;
+  string imgurl = 3;
+  int64 starttime = 4;
+  int64 endtime = 5;
+}
+
+message CurrentAndNextProgram {
+  Program currentprogram = 1;
+  Program nextprogram = 2;
+}
+
+message DeviceInfo {
+  string deviceid = 1;
+  string devicename = 2;
+  string devicemodel = 3;
+  string mac = 4;
+  string logintime = 5;
+  string ip = 6;
+  bool iscurrent = 7;
+  string devicetype = 8;
+}
+
+message DeviceInfoResponse {
+  repeated DeviceInfo devices = 1;
+}
+
+message Episode {
+  ResLiteInfo baseinfo = 1;
+  int32 num = 2;
+}
+
+message Episodes {
+  repeated Episode episodes = 1;
+}
+
+message FeedbackInfo {
+  string qrcodeurl = 1;
+  string email = 2;
+  string officialwebsite = 3;
+  string businessemail = 4;
+  string tgqrcodeurl = 5;
+  repeated ContactInfo contactinfos = 6;
+}
+
+message FullScreenLogin {
+  string imgurl = 1;
+}
+
+message FullScrollBlock {
+  repeated ResInfo carousels = 1;
+  repeated ResLiteRow resrows = 2;
+}
+
+message GenerateAISubtitleResponse {
+  int32 pollinterval = 1;
+  int32 pollduration = 2;
+}
+
+message GetAISubtitleResponse {
+  AISubtitleInfo subtitle = 1;
+}
+
+message HalfScreenLogin {
+  string imgurl = 1;
+}
+
+message HalfScrollBlock {
+  repeated ResRow resrows = 1;
+}
+
+message HistoryResult {
+  bool success = 1;
+  string message = 2;
+}
+
+message HomeNotice {
+  int32 location = 1;
+  Jump jump = 2;
+  string imgurl = 3;
+  int32 remaintime = 4;
+  int64 starttime = 5;
+  int64 endtime = 6;
+  int64 nowtime = 7;
+  int32 intervaltime = 8;
+  int32 showtype = 9;
+  string id = 10;
+  int32 sort = 11;
+}
+
+message HomeQrCode {
+  int64 endtime = 1;
+  int64 starttime = 2;
+  int32 intervaltime = 3;
+  int32 remaintime = 4;
+  int64 nowtime = 5;
+  int32 location = 6;
+  Jump jump = 7;
+  string id = 8;
+  int32 showcountdown = 9;
+  int32 sort = 10;
+  string imgurl = 11;
+}
+
+message Jump {
+  int32 jumptype = 1;
+  map<string, string> jumpvalue = 2;
+}
+
+message LanguageOption {
+  string code = 1;
+  string name = 2;
+  string apkurl = 3;
+  string apkmd5 = 4;
+  int32 apkvercode = 5;
+}
+
+message LeagueMap {
+  int32 leagueid = 1;
+  string leaguename = 2;
+  repeated LeagueTime leaguetimes = 3;
+}
+
+message LeagueScheduleInfo {
+  int32 leagueid = 1;
+  string leaguename = 2;
+  int32 sportid = 3;
+  int32 seasonid = 4;
+  string seasonname = 5;
+}
+
+message LeagueTime {
+  string year = 1;
+  string month = 2;
+}
+
+message ListPackages {
+  repeated Package packages = 1;
+  string bgposterurl = 2;
+  string fullbgimageurl = 3;
+}
+
+message LivePlayback {
+  string channelid = 1;
+  string channelname = 2;
+  string logourl = 3;
+  repeated LivePlayback_StreamTrack streams = 4;
+  repeated LivePlayback_SubtitleTrack subtitles = 5;
+  Program currentprogram = 6;
+  int32 vipflag = 7;
+  int32 channelnum = 8;
+  int32 uservipflag = 9;
+  int32 previewdurationseconds = 10;
+  int32 previewepisodescount = 11;
+}
+
+message LivePlayback_StreamTrack {
+  string url = 1;
+  string format = 2;
+  string quality = 3;
+  string label = 4;
+  bool islogin = 5;
+  int32 vipflag = 7;
+  int32 type = 8;
+  bool islookback = 9;
+}
+
+message LivePlayback_SubtitleTrack {
+  string language = 1;
+  string label = 2;
+  string url = 4;
+  string exoformat = 5;
+}
+
+message LoginH5 {
+  string loginurl = 1;
+  string qrtoken = 2;
+}
+
+message LoginH5Result {
+  string token = 1;
+  string refreshtoken = 2;
+  int64 tokenexpireseconds = 3;
+  string message = 4;
+  UserInfo userinfo = 5;
+  string orderid = 6;
+  string status = 7;
+}
+
+message LoginResponse {
+  string token = 1;
+  string refreshtoken = 2;
+  int64 tokenexpireseconds = 3;
+  string message = 4;
+  UserInfo userinfo = 5;
+}
+
+message MatchAd {
+  string id = 1;
+  Jump jump = 2;
+  int32 location = 3;
+  string imgurl = 4;
+}
+
+message MatchAdList {
+  repeated MatchAd matchadlist = 1;
+}
+
+message MatchBlock {
+  string blockname = 1;
+  string blocktype = 2;
+}
+
+message MatchBlockList {
+  repeated MatchBlock matchblocks = 1;
+}
+
+message MatchCategoryList {
+  repeated MatchInfo matchcategorylist = 1;
+}
+
+message MatchDayGroup {
+  int64 date = 1;
+  repeated MatchInfo matches = 2;
+}
+
+message MatchDetailPollInfo {
+  int32 needpoll = 1;
+  string message = 2;
+  string buttonmessage = 3;
+  int32 matchstatus = 4;
+  int32 homescore = 5;
+  int32 awayscore = 6;
+}
+
+message MatchInfo {
+  string matchid = 1;
+  int32 sportid = 2;
+  string leaguename = 3;
+  int32 leagueid = 4;
+  int32 seasonid = 5;
+  string seasonname = 6;
+  string roundname = 7;
+  int32 hometeamid = 8;
+  string hometeamname = 9;
+  int32 awayteamid = 10;
+  string awayteamname = 11;
+  int64 matchtime = 12;
+  int32 homescore = 13;
+  int32 awayscore = 14;
+  int32 matchstatus = 15;
+  string hometeamlogourl = 16;
+  string awayteamlogourl = 17;
+  string posterurl = 18;
+  int32 vipflag = 19;
+  int32 streamflag = 20;
+  int32 streamtype = 21;
+  string timezone = 22;
+  string title = 23;
+}
+
+message MatchInfoList {
+  repeated MatchInfo matchinfos = 1;
+}
+
+message MatchLiteInfo {
+  string matchid = 1;
+  int64 matchtime = 2;
+  int32 homescore = 3;
+  int32 awayscore = 4;
+  int32 matchstatus = 5;
+  int32 pollinterval = 6;
+  int32 streamtype = 7;
+  string timezone = 8;
+}
+
+message MatchPageConfigResponse {
+  string logo = 1;
+  string bgurl = 2;
+}
+
+message MatchScheduleResponse {
+  string timezone = 1;
+  string timezonesource = 2;
+  LeagueScheduleInfo league = 3;
+  repeated MatchDayGroup days = 4;
+  int64 requesttime = 5;
+}
+
+message MatchVideosResponse {
+  repeated ShortVideo shortvideos = 1;
+  Page page = 2;
+  int64 total = 3;
+  bool hasmore = 4;
+}
+
+message MobileConfig {
+  string url = 1;
+  string imgurl = 2;
+}
+
+message NeedVerifyCodeResponse {
+  bool needverifycode = 1;
+  string accounttype = 2;
+  string account = 3;
+  string countrycode = 4;
+}
+
+message OperationResult {
+  bool success = 1;
+  string message = 2;
+}
+
+message Order {
+  string orderid = 1;
+  string name = 2;
+  string price = 3;
+  int32 status = 4;
+  int64 createtime = 5;
+  string dollar = 6;
+}
+
+message OrderList {
+  repeated Order orders = 1;
+}
+
+message OrderResp {
+  string orderid = 1;
+  string qrcode = 2;
+  int32 pollinginterval = 3;
+  int32 pollingtimes = 4;
+  Package package = 5;
+}
+
+message Package {
+  string pcode = 1;
+  string name = 2;
+  string dollar = 3;
+  string discountdes = 4;
+  string price = 5;
+  int32 pcount = 6;
+  string originprice = 7;
+  string lefttagmark = 8;
+  string middlemark = 9;
+  string qrcodedollarurl = 10;
+  Coupon coupon = 11;
+  string country = 12;
+  string dollarsuffix = 13;
+  int32 paytype = 14;
+  string subdesc = 15;
+}
+
+message Page {
+  int32 startindex = 1;
+  int32 count = 2;
+}
+
+message PaySuccessNotice {
+  Jump jump = 1;
+  int32 remaintime = 2;
+  int64 starttime = 3;
+  int64 endtime = 4;
+  int64 nowtime = 5;
+  string id = 6;
+  int32 sort = 7;
+  string imgurl = 8;
+}
+
+message PaymentResp {
+  int32 success = 1;
+  LoginResponse logininfo = 2;
+}
+
+message PersonInfo {
+  string personid = 1;
+  string gender = 2;
+  string name = 3;
+  string avatarurl = 4;
+  string description = 5;
+  string birthday = 6;
+  string work = 7;
+  repeated ResLiteInfo resinfos = 8;
+}
+
+message PersonLiteInfo {
+  string resid = 1;
+  string title = 2;
+  string posterurl = 3;
+}
+
+message PlayHistories {
+  repeated PlayHistories_PlayHistory histories = 1;
+  Page page = 2;
+}
+
+message PlayHistories_PlayHistory {
+  bytes base_info = 1;
+  int64 playseek = 2;
+  string epid = 3;
+  bool isend = 4;
+  int64 duration = 5;
+  int32 category = 6;
+  int32 totalepisodes = 7;
+  int32 currepnum = 8;
+  int64 updatedat = 9;
+}
+
+message Playback {
+  string playurl = 1;
+  repeated Playback_SubtitleTrack subtitles = 2;
+  repeated Playback_AudioTrack audios = 3;
+  Episode episode = 4;
+  int32 playseek = 5;
+  repeated Playback_StreamTrack streams = 6;
+  bool isend = 7;
+  int32 vipflag = 8;
+  int32 previewduration = 9;
+  int32 isliving = 10;
+  string title = 11;
+  string posterurl = 12;
+  int32 category = 13;
+  int64 duration = 14;
+  int32 totalepisodes = 15;
+  int32 videovipflag = 16;
+  int32 uservipflag = 17;
+  MatchDetailPollInfo matchdetailpollinfo = 18;
+}
+
+message Playback_AudioTrack {
+  string language = 1;
+  string label = 2;
+  string codec = 3;
+  string url = 4;
+}
+
+message Playback_StreamTrack {
+  string url = 1;
+  string format = 2;
+  string quality = 3;
+  string label = 4;
+  bool islogin = 5;
+  int32 vipflag = 6;
+  string language = 8;
+  int32 type = 9;
+}
+
+message Playback_SubtitleTrack {
+  string language = 1;
+  string label = 2;
+  string url = 4;
+  bool isai = 5;
+  bool islogin = 6;
+  int32 vipflag = 7;
+  string exoformat = 8;
+}
+
+message PlayerNotice {
+  string id = 1;
+  int64 endtime = 2;
+  string imgurl = 3;
+  int32 intervaltime = 4;
+  Jump jump = 5;
+  int64 nowtime = 6;
+  int32 remaintime = 7;
+  int64 starttime = 8;
+  string layoutposition = 9;
+  string contentscope = 10;
+  int32 showcount = 11;
+  repeated string dailytimeranges = 12;
+  int32 delayseconds = 13;
+  int32 showcountdown = 14;
+}
+
+message PlayerNoticeList {
+  repeated PlayerNotice playernoticelist = 1;
+  PreviewNotice previewnotice = 2;
+  PreviewLiveNotice previewlivenotice = 3;
+}
+
+message PolicyInfo {
+  int32 mode = 1;
+  string clientip = 2;
+  int64 servertime = 3;
+  string domain = 4;
+  int32 payopen = 5;
+  int32 newuservipdays = 6;
+  int32 isupgrade = 7;
+  int32 isvendorpass = 8;
+  int32 vendorclear = 9;
+  int32 vipflagstatus = 10;
+  int32 contactstatus = 11;
+  int32 sportbannerinterval = 12;
+}
+
+message PreviewLiveNotice {
+  string id = 1;
+  string content = 2;
+}
+
+message PreviewNotice {
+  string id = 1;
+  string content = 2;
+}
+
+message PrivacyPolicy {
+  string title = 1;
+  string content = 2;
+}
+
+message Program {
+  string programid = 1;
+  string programname = 2;
+  int64 starttime = 3;
+  int64 endtime = 4;
+}
+
+message ProgramGuide {
+  string date = 1;
+  repeated Program programs = 2;
+}
+
+message ProgramGuideResponse {
+  repeated ProgramGuide programs = 1;
+}
+
+message QualityOption {
+  string code = 1;
+  string name = 2;
+  bool islogin = 3;
+  int32 vipflag = 4;
+}
+
+message RefreshResponse {
+  string token = 1;
+  int64 tokenexpireseconds = 2;
+  string refreshtoken = 3;
+}
+
+message ResBlock {
+  repeated ResRow resrows = 1;
+}
+
+message ResDetail {
+  ResInfo baseinfo = 1;
+  int64 playseek = 2;
+  int32 previewduration = 3;
+  int32 previewepisodes = 4;
+  repeated SubtitleTrack subtitles = 5;
+  repeated AudioTrack audios = 6;
+}
+
+message ResInfo {
+  string resid = 1;
+  string title = 2;
+  string description = 3;
+  int32 category = 4;
+  string rating = 5;
+  int32 releaseyear = 6;
+  string region = 7;
+  repeated string genres = 8;
+  repeated string directors = 9;
+  repeated string actors = 10;
+  string posterurl = 11;
+  string bgposterurl = 12;
+  int64 duration = 13;
+  int32 totalepisodes = 14;
+  string extratag = 15;
+  bool inwatchlist = 16;
+  float score = 17;
+  string customposterurl = 18;
+  repeated PersonLiteInfo actorsinfo = 19;
+  repeated PersonLiteInfo directorsinfo = 20;
+  int32 vipflag = 21;
+  int32 restype = 22;
+  MatchInfo matchinfo = 23;
+  ChannelLiteInfo livechannel = 24;
+}
+
+message ResLiteInfo {
+  string resid = 1;
+  string title = 2;
+  string posterurl = 3;
+  int32 vipflag = 10;
+  int32 restype = 11;
+  MatchInfo matchinfo = 12;
+  ChannelLiteInfo livechannel = 13;
+}
+
+message ResLiteList {
+  repeated ResLiteInfo resinfos = 1;
+  Page page = 2;
+}
+
+message ResLiteRow {
+  int32 rowid = 1;
+  string rowname = 2;
+  int32 rowtype = 3;
+  int32 imgwidth = 4;
+  int32 imgheight = 5;
+  repeated ResLiteInfo resinfos = 6;
+}
+
+message ResRecNew {
+  repeated ResRecRow recs = 1;
+  repeated ResRecRow series = 2;
+}
+
+message ResRecRow {
+  ResLiteInfo baseinfo = 1;
+  bool isplay = 2;
+}
+
+message ResRow {
+  int32 rowid = 1;
+  string rowname = 2;
+  int32 rowtype = 3;
+  int32 imgwidth = 4;
+  int32 imgheight = 5;
+  repeated ResInfo resinfos = 6;
+}
+
+message Response {
+  int32 code = 1;
+  string message = 2;
+  bytes data = 3;
+  string sign = 4;
+}
+
+message Result {
+  int32 code = 1;
+  string message = 2;
+  bytes data = 3;
+  string sign = 4;
+}
+
+message SearchChannelList {
+  repeated ChannelLiteInfo channellites = 1;
+}
+
+message SearchHistory {
+  repeated SearchTerm history = 1;
+}
+
+message SearchHots {
+  repeated ResLiteInfo hots = 1;
+  Page page = 2;
+}
+
+message SearchResults {
+  string keyword = 1;
+  Page page = 2;
+  repeated ResLiteInfo results = 3;
+  repeated CategoryList category = 4;
+}
+
+message SearchTagList {
+  repeated SearchTags tag = 1;
+}
+
+message SearchTagLite {
+  repeated ResLiteInfo resinfos = 1;
+  Page page = 2;
+}
+
+message SearchTags {
+  int32 id = 1;
+  string name = 2;
+}
+
+message SearchTerm {
+  string id = 1;
+  string keyword = 2;
+  int64 timestamp = 3;
+}
+
+message SendVerifyCodeResponse {
+  bool success = 1;
+  int32 remainseconds = 2;
+}
+
+message ShortVideo {
+  string title = 1;
+  string resid = 2;
+  string bgurl = 3;
+  int32 duration = 4;
+  string leaguename = 5;
+  string roundname = 6;
+  int32 vipflag = 7;
+  bool isplay = 8;
+}
+
+message ShortVideoBlock {
+  string blockname = 1;
+  string blocktype = 2;
+}
+
+message ShortVideoBlockList {
+  repeated ShortVideoBlock shortvideoblocks = 1;
+}
+
+message ShortVideoList {
+  repeated ShortVideo shortvideos = 1;
+}
+
+message SportCategory {
+  repeated SportMap sportmaps = 1;
+}
+
+message SportMap {
+  int32 sportid = 1;
+  string sportname = 2;
+  int32 count = 3;
+  repeated LeagueMap leaguemaps = 4;
+}
+
+message SportScrollBlock {
+  repeated MatchInfo matchrows = 1;
+}
+
+message SportTopicRow {
+  string title = 1;
+  string style = 2;
+  string more = 3;
+  repeated MatchInfo matches = 4;
+  repeated ShortVideo shortvideos = 5;
+  string matchmore = 6;
+  string videomore = 7;
+}
+
+message SportTopicRowList {
+  repeated SportTopicRow rows = 1;
+}
+
+message SubtitleTrack {
+  string language = 1;
+  string label = 2;
+}
+
+message UpdateUserConfigRequest {
+  string language = 1;
+  string quality = 2;
+  string aspectratio = 3;
+}
+
+message UpdateUserInfoRequest {
+  string username = 1;
+  string avatar = 2;
+}
+
+message Upgrade {
+  int32 mode = 1;
+  int32 vercode = 2;
+  string vername = 3;
+  string title = 4;
+  string content = 5;
+  string apkurl = 6;
+  string apkmd5 = 7;
+}
+
+message UserConfig {
+  string language = 1;
+  string quality = 2;
+  string aspectratio = 3;
+  UserConfigList configlist = 4;
+  int32 programdaysbefore = 5;
+  int32 programdaysafter = 6;
+  MobileConfig mobileconfig = 7;
+  int32 streamcyclecount = 8;
+}
+
+message UserConfigList {
+  repeated LanguageOption languages = 1;
+  repeated QualityOption qualities = 2;
+}
+
+message UserInfo {
+  string uid = 1;
+  string username = 2;
+  string email = 3;
+  string avatar = 4;
+  int64 vipexpire = 5;
+  int32 isvip = 6;
+  int32 expireday = 7;
+  string countrycode = 8;
+  string phone = 9;
+  string guestid = 10;
+  int32 usertype = 11;
+}
+
+message VerifyEmailRegisterResponse {
+  string email = 1;
+  bool exists = 2;
+  string message = 3;
+}
+
+message VerifyPasswordResponse {
+  bool success = 1;
+  string message = 2;
+  string temptoken = 3;
+}
+
+message VerifyPhoneRegisterResponse {
+  string countrycode = 1;
+  string phone = 2;
+  bool exists = 3;
+  string message = 4;
+}
+
+message WatchlistResult {
+  bool success = 1;
+  string message = 2;
+}
+
+message Watchlists {
+  repeated ResLiteInfo watchlists = 1;
+  Page page = 2;
+}

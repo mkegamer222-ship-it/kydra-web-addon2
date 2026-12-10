@@ -1,0 +1,5 @@
+{
+  "name": "kydra-web-pages",
+  "pages_build_output_dir": "./cloudflare/pages/public",
+  "compatibility_date": "2026-12-10"
+}
