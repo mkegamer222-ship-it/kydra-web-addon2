@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.zapptv_state.json
+app/providers/zapptv/reference/tmdb_map.json
+.pytest_cache/
+google_drive/
+.dev.vars
+cloudflare/pages/public/

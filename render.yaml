@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: kydra-addon
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --bind 0.0.0.0:$PORT --worker-class gthread --workers 1 --threads 8 --timeout 60 --keep-alive 65 --worker-tmp-dir /dev/shm wsgi:app
+    healthCheckPath: /health
+    envVars:
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: PYTHON_VERSION
+        value: 3.14.10
+      - key: KYDRA_WARMUP
+        value: "1"
+      - key: KYDRA_DISK_CACHE
+        value: "1"

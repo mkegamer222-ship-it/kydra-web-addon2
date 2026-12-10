@@ -1,0 +1,9 @@
+== benchmark (otimizado) ==
+GET /manifest.json                 p50=  0.245ms  p95=  0.380ms  bytes=    722  enc=-
+GET / (home)                       p50=  0.228ms  p95=  0.345ms  bytes=   7505  enc=-
+GET /health                        p50=  0.205ms  p95=  0.263ms  bytes=     20  enc=-
+GET /meta/series (100 eps)         p50=  0.642ms  p95=  0.765ms  bytes=   8555  enc=-
+GET /stream/movie (id)             p50=  0.262ms  p95=  0.340ms  bytes=    162  enc=-
+GET /catalog busca                 p50=  0.534ms  p95=  0.671ms  bytes=   1051  enc=-
+GET /manifest.json gzip            p50=  0.262ms  p95=  0.417ms  bytes=    722  enc=-
+GET /meta/series gzip              p50=  0.755ms  p95=  0.941ms  bytes=    939  enc=gzip

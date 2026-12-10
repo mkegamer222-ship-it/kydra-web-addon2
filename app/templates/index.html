@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#062b18">
+  <meta name="description" content="Kydra Web addon, addon grátis de conteúdos em até 4K!">
+  <title>Kydra Web — seu universo em um só lugar</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/kydra-icon-192.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/kydra-icon-192.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}?v=2">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="site-header wrap">
+      <a class="brand" href="/" aria-label="Kydra Web, página inicial">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M7 5v22h5.4v-7.2l2.7-2.9 7.1 10.1H29L18.8 13.1 26.2 5h-6.8l-7 8.1V5H7Z" fill="currentColor"/></svg></span>
+        <span class="brand-name">Kydra<span>Web</span></span>
+      </a>
+      <div class="header-right"><span class="header-caption">PARA STREMIO E NUVIO</span><span class="header-divider"></span><a class="header-link" href="#instalar">Instalar addon <span aria-hidden="true">↗</span></a></div>
+    </header>
+
+    <main>
+      <section class="hero wrap" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="eyebrow-spark">✦</span> O SEU ADDON PARA STREMIO E NUVIO</div>
+          <h1 id="hero-title">Um universo<br>de histórias.<br><em>Um só lugar.</em></h1>
+          <div class="content-tags" aria-label="Informações do addon"><span>ADDON PT-BR</span><span>FILMES E SÉRIES</span><span>CANAIS AO VIVO</span></div>
+          <p class="hero-description">Kydra Web addon, addon grátis de conteúdos em até 4K!</p>
+          <div class="hero-actions">
+            <div class="install-buttons">
+            <a class="button button-primary" id="install-link" href="/manifest.json"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg> Adicionar ao Stremio <span aria-hidden="true">↗</span></a>
+            <a class="button button-ghost" id="nuvio-install-link" href="#instalar">Adicionar ao Nuvio <span aria-hidden="true">↗</span></a>
+            </div>
+            <a class="button button-ghost" href="#instalar">Como instalar <span aria-hidden="true">↓</span></a>
+          </div>
+          <p class="hero-note"><span aria-hidden="true">✧</span> Se o Nuvio não abrir, copie o link no guia de instalação.</p>
+        </div>
+        <div class="hero-art" aria-hidden="true"><div class="art-halo"></div><img src="{{ url_for('static', filename='img/hero-green.webp') }}" alt=""><span class="art-label">UMA NOVA FORMA DE DESCOBRIR <span>✳</span></span></div>
+        <div class="hero-side-label" aria-hidden="true">KYDRA WEB &nbsp; / &nbsp; SEU PRÓXIMO PLAY</div>
+      </section>
+
+      <section class="status-section wrap" aria-label="Informações do addon">
+        <div class="status-card"><div class="status-icon status-icon-green"><span class="status-dot"></span></div><div><span class="status-label">STATUS DO SERVIÇO</span><strong>Online <span class="status-detail">/ Respondendo agora</span></strong></div><span class="status-end">↗</span></div>
+        <div class="status-card"><div class="status-icon status-icon-accent"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 8 4.5-8 4.5L4 7.5 12 3ZM4 12l8 4.5 8-4.5M4 16.5l8 4.5 8-4.5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></div><div><span class="status-label">FONTES CONFIGURADAS</span><strong>{{ '%02d' | format(source_count) }} <span class="status-detail">/ No addon</span></strong>{% if source_names %}<p class="source-names">{{ source_names | join(' · ' ) }}</p>{% endif %}</div><span class="status-end">↗</span></div>
+        <p class="status-disclaimer">O status indica que o serviço está respondendo, não a disponibilidade de cada fonte.</p>
+      </section>
+
+      <section class="install-section wrap" id="instalar" aria-labelledby="install-heading">
+        <div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-spark">✦</span> TUDO PRONTO PARA COMEÇAR</div><h2 id="install-heading">Seu próximo play<br><em>está logo ali.</em></h2></div><p>Escolha seu aplicativo e adicione o Kydra Web em poucos passos.</p></div>
+        <div class="install-grid">
+          <div class="steps-card">
+            <div class="card-top"><span>GUIA RÁPIDO · STREMIO</span><span class="tiny-spark">✳</span></div>
+            <div class="step"><span class="step-number">01</span><div><h3>Abra o Stremio</h3><p>Tenha o aplicativo instalado no seu dispositivo.</p></div></div>
+            <div class="step"><span class="step-number">02</span><div><h3>Adicione o Kydra Web</h3><p>Use o botão de instalação ou copie o endereço do manifest.</p></div></div>
+            <div class="step"><span class="step-number">03</span><div><h3>Explore e aproveite</h3><p>Busque um título e confira as opções disponíveis.</p></div></div>
+            <div class="nuvio-guide" aria-labelledby="nuvio-heading"><div class="card-top"><span id="nuvio-heading">GUIA RÁPIDO · NUVIO</span><span class="tiny-spark">✳</span></div>
+              <div class="step"><span class="step-number">01</span><div><h3>Abra no Nuvio</h3><p>Use o botão Adicionar ao Nuvio em uma versão compatível, ou copie o link do manifest ao lado.</p></div></div>
+              <div class="step"><span class="step-number">02</span><div><h3>Adicione no Nuvio</h3><p>Se necessário, abra Configurações → Addons → Adicionar addon, cole o link e confirme a instalação.</p></div></div>
+              <div class="step"><span class="step-number">03</span><div><h3>Explore e aproveite</h3><p>Procure um título no Nuvio e confira as opções disponíveis.</p></div></div>
+            </div>
+          </div>
+          <div class="manifest-card"><div class="manifest-glow" aria-hidden="true"></div><div class="card-top"><span>SEU LINK DE INSTALAÇÃO</span><span class="tiny-spark">✳</span></div><div class="manifest-body"><div class="manifest-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9.5 14.5 14.5 9m-7.2 8.2-1.1 1.1a3.2 3.2 0 0 1-4.5-4.5l3.8-3.8a3.2 3.2 0 0 1 4.5 0m4-1.1 1.2-1.2a3.2 3.2 0 0 1 4.5 4.5l-3.8 3.8a3.2 3.2 0 0 1-4.5 0" transform="translate(1 0)" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div><h3>Conecte em segundos.</h3><p>Copie o link HTTPS para instalar manualmente no Stremio ou no Nuvio. No Nuvio, use Configurações → Addons → Adicionar addon.</p><div class="manifest-input"><input id="manifest-url" type="text" readonly value="{{ request.url_root }}manifest.json" aria-label="Endereço do manifest"><button id="copy-button" type="button" aria-label="Copiar endereço do manifest">Copiar <span aria-hidden="true">↗</span></button></div><span id="copy-message" class="copy-message" role="status" aria-live="polite"></span><a class="manifest-link" href="/manifest.json">Visualizar manifest <span aria-hidden="true">↗</span></a></div></div>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer wrap"><a class="footer-brand" href="/">Kydra<span>Web</span><span class="footer-dot">.</span></a><span>SEU UNIVERSO EM UM SÓ LUGAR.</span><span>FEITO PARA QUEM AMA HISTÓRIAS <span class="footer-star">✦</span></span></footer>
+  </div>
+  <script src="{{ url_for('static', filename='js/home.js') }}" defer></script>
+</body>
+</html>

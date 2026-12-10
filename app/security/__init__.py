@@ -1,0 +1,1 @@
+"""Proteções HTTP do addon."""
