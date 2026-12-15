@@ -4,16 +4,15 @@ from unittest.mock import patch
 
 from app import create_app
 
-
 class SupportEntryTest(unittest.TestCase):
     def test_support_entry_is_second_in_every_non_empty_list(self):
         source = type('Source', (), {
-            'prefix': 'kydra1',
+            'prefix': 'fake',
             'streams': staticmethod(lambda kind, *rest: [{'url': 'https://example.com/v.m3u8', 'title': 'HD'}]),
         })()
         app = create_app([source]).test_client()
 
-        for path in ('/stream/movie/kydra1:1.json', '/stream/series/kydra1:100:1:2.json'):
+        for path in ('/stream/movie/fake:1.json', '/stream/series/fake:100:1:2.json'):
             streams = app.get(path).json['streams']
             self.assertEqual(len(streams), 2, path)
             # Primeiro: o stream real. Segundo: o apoio ao projeto.
@@ -65,16 +64,16 @@ class SupportEntryTest(unittest.TestCase):
         })()
         app = create_app([source]).test_client()
         self.assertEqual(app.get('/stream/movie/kydra9:9.json').json['streams'], [])
-        self.assertEqual(app.get('/stream/tv/kydra9:9.json').json['streams'], [])
+        self.assertEqual(app.get('/stream/documentary/kydra9:9.json').json['streams'], [])
 
     def test_support_entry_does_not_mutate_shared_state(self):
         source = type('Source', (), {
-            'prefix': 'kydra1',
+            'prefix': 'fake',
             'streams': staticmethod(lambda kind, *rest: [{'url': 'https://example.com/v.m3u8'}]),
         })()
         app = create_app([source]).test_client()
-        first = app.get('/stream/movie/kydra1:1.json').json['streams']
-        second = app.get('/stream/movie/kydra1:1.json').json['streams']
+        first = app.get('/stream/movie/fake:1.json').json['streams']
+        second = app.get('/stream/movie/fake:1.json').json['streams']
         self.assertEqual(len(first), 2)
         self.assertEqual(len(second), 2)
         self.assertIsNot(first[1], second[1])

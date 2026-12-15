@@ -4,11 +4,12 @@ import os
 import re
 import threading
 import time
-from functools import lru_cache
+
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request
 
+from .env_keys import find_key
 from .http import open_request as urlopen
 
 # Fail-fast após falha de rede: durante uma queda do TMDB, as chamadas
@@ -53,7 +54,16 @@ def _request(path, key, **extra):
     return payload
 
 
-@lru_cache(maxsize=512)
+def _api_key():
+    """Chave do TMDB do ambiente (canônica ou nome próximo no painel)."""
+    return find_key(('TMDB',), ('TMDB_API_KEY', 'TMDB_KEY'))[1]
+
+
+def configured():
+    """``True`` quando há chave do TMDB no ambiente."""
+    return bool(_api_key())
+
+
 def _lookup(kind, imdb_id, key):
     data = _request(f'find/{imdb_id}', key, external_source='imdb_id')
     entries = data.get('movie_results' if kind == 'movie' else 'tv_results') or []
@@ -80,7 +90,10 @@ def _lookup(kind, imdb_id, key):
         for row in (alternative.get('titles') or alternative.get('results') or []):
             add_title(row.get('title'))
         for row in (detail.get('translations') or {}).get('translations', []):
-            if row.get('iso_639_1') in ('pt', 'en'):
+            # `pt` cobre também `pt-BR`/`pt-PT`: o catálogo das fontes usa o
+            # título brasileiro, que o TMDB guarda como `pt` + região `BR`.
+            if str(row.get('iso_639_1') or '').lower().startswith('pt') \
+                    or row.get('iso_639_1') == 'en':
                 translated = row.get('data') or {}
                 add_title(translated.get('title') or translated.get('name'))
     except Exception:
@@ -91,5 +104,5 @@ def _lookup(kind, imdb_id, key):
 def lookup(kind, imdb_id):
     if kind not in ('movie', 'series') or not re.fullmatch(r'tt\d{1,12}', imdb_id):
         raise ValueError('Identificador inválido')
-    key = os.environ.get('TMDB_API_KEY', '').strip()
+    key = _api_key()
     return _lookup(kind, imdb_id, key) if key else None

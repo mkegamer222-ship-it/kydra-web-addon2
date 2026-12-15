@@ -19,24 +19,16 @@ class WarmupTest(unittest.TestCase):
         with patch.dict(os.environ, {'KYDRA_WARMUP': '1'}):
             self.assertTrue(warmup_enabled())
 
-    def test_warmup_touches_sources_and_cinemeta(self):
-        class FakeLive:
-            prefix = 'kydratv'
-            supports_tv = True
-            def __init__(self): self.catalog_calls = 0
-            def catalog(self, kind, **kwargs):
-                self.catalog_calls += 1
-                return []
-
-        class FakeZap:
-            prefix = 'kydra1'
+    def test_warmup_touches_configured_adapter_and_cinemeta(self):
+        class FakeAdapter:
+            prefix = 'fake'
             def __init__(self): self.logins = 0
             def _get_client(self):
                 self.logins += 1
                 return object()
 
-        live, zap = FakeLive(), FakeZap()
-        app = type('App', (), {'config': {'SOURCES': [live, zap]}})()
+        adapter = FakeAdapter()
+        app = type('App', (), {'config': {'SOURCES': [adapter]}})()
         payload = json.dumps({'meta': {'id': 'tt1', 'type': 'movie', 'name': 'X'}}).encode()
         with patch.dict(os.environ, {'KYDRA_WARMUP': '1'}), \
              patch('app.services.cinemeta.urlopen') as opener, \
@@ -47,8 +39,7 @@ class WarmupTest(unittest.TestCase):
             self.assertIsNotNone(thread)
             thread.join(5)
             self.assertFalse(thread.is_alive())
-        self.assertEqual(live.catalog_calls, 1)
-        self.assertEqual(zap.logins, 1)
+        self.assertEqual(adapter.logins, 1)
 
 
 class BoundedCacheLimitTest(unittest.TestCase):

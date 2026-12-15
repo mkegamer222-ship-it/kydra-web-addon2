@@ -1,17 +1,23 @@
-"""Adaptador da primeira fonte. O cliente original permanece em reference/."""
+"""Adaptador da fonte ZappTV para o protocolo Stremio do Kydra."""
 import re
 import threading
 import time
+from urllib.parse import urlsplit
 
 from ...services.http import open_request
-from .reference.zapptv_api import ZappTV
-from .reference.zapptv_tmdb import norm_title
-from .matching import matches, similarity
+from .client import ZappTV
+from .matching import matches, norm_title, similarity
 
 
-class SourceOne:
-    prefix = 'kydra1'
-    display_name = '⚡ ZapZap ⚡'
+DEFAULT_AUDIO_LANGUAGE = 'pt_BR'
+
+
+class ZappTVSource:
+    prefix = 'zeus'
+    legacy_prefixes = ('zapptv',)
+    display_name = '⚡Zeus⚡'
+    # A sessão do upstream e suas chamadas são serializadas pelo lock abaixo.
+    serialized = True
 
     def __init__(self):
         self._client = None
@@ -21,23 +27,32 @@ class SourceOne:
         if self._client is None:
             client = ZappTV()
             client.timeout = 6
-            # Conexões reaproveitadas: busca + detalhe + playback de uma mesma
-            # resolução evitam repetir handshake TCP/TLS por chamada.
             client._open = open_request
             try:
-                client.guest_login(quiet=True)
+                client.guest_login()
             except SystemExit as exc:
-                raise RuntimeError('Falha ao iniciar sessão da fonte') from exc
+                raise RuntimeError('Falha ao iniciar sessão ZappTV') from exc
             self._client = client
         return self._client
 
-    def search(self, kind, query):
-        deadline = time.monotonic() + 12
+    def warmup(self):
+        """Inicializa a sessão sob o mesmo lock usado pelas requisições."""
+        with self._lock:
+            self._get_client()
+
+    def probe(self):
+        """Checagem barata: sessão de convidado + busca neutra no catálogo."""
         with self._lock:
             client = self._get_client()
-            items = client.search_items(query, count=20)
+            rows = client.search_items("naruto", count=1)
+        return {'ok': bool(rows), 'detail': f'{len(rows)} resultado(s) na busca neutra'}
+
+    def search(self, kind, query):
+        with self._lock:
+            client = self._get_client()
+            deadline = time.monotonic() + 12
             result = []
-            for item in items:
+            for item in client.search_items(query, count=20):
                 if time.monotonic() >= deadline:
                     break
                 try:
@@ -57,27 +72,37 @@ class SourceOne:
             meta = self._meta(kind, detail)
             if kind == 'series':
                 season = detail.get('season') or 1
-                meta['videos'] = [{'id': f'{self.prefix}:{resid}:{season}:{e["num"]}',
-                                   'title': e['title'] or f'Episódio {e["num"]}',
-                                   'season': season, 'episode': e['num']}
-                                  for e in client.episodes_items(resid) if e.get('num')]
+                meta['videos'] = [
+                    {'id': f'{self.prefix}:{resid}:{season}:{episode["num"]}',
+                     'title': episode['title'] or f'Episódio {episode["num"]}',
+                     'season': season, 'episode': episode['num']}
+                    for episode in client.episodes_items(resid)
+                    if episode.get('num') and not episode.get('vipflag')
+                ]
             return meta
 
     def streams_for_imdb(self, kind, metadata, season=None, episode=None):
-        """Encontra por título e ano; não supõe que IDs da fonte sejam IDs IMDb."""
+        """Relaciona pelo título, ano, tipo, temporada e imagem; nunca pelo ID bruto."""
         titles = [metadata.get('name', '')] + list(metadata.get('alternative_titles') or [])
-        titles = list(dict.fromkeys(title.strip() for title in titles if isinstance(title, str) and title.strip()))
-        wanted = {norm_title(title) for title in titles}
+        titles = list(dict.fromkeys(
+            title.strip() for title in titles if isinstance(title, str) and title.strip()))
+        wanted = set()
+        for title in titles:
+            normalized = norm_title(title)
+            if normalized:
+                wanted.add(normalized)
         if not wanted:
             return []
         year_match = re.search(r'\b(19\d{2}|20\d{2})\b', str(metadata.get('releaseInfo', '')))
         year = int(year_match.group(1)) if year_match else 0
+        image_paths = set(metadata.get('image_paths') or [])
         seen = set()
         found = []
-        image_paths = set(metadata.get('image_paths') or [])
-        deadline = time.monotonic() + 18
         with self._lock:
             client = self._get_client()
+            # O prazo mede a busca, não o login: em cold start o guest_login()
+            # pode gastar a janela inteira e a busca terminaria antes de achar.
+            deadline = time.monotonic() + 18
             for title in titles[:5]:
                 if time.monotonic() >= deadline:
                     break
@@ -88,45 +113,87 @@ class SourceOne:
                 for item in items:
                     if time.monotonic() >= deadline:
                         break
-                    resid = str(item['resid'])
-                    if resid in seen or similarity(item.get('title', ''), wanted) < 0.93:
+                    resid = str(item.get('resid', ''))
+                    if not resid or resid in seen or similarity(item.get('title', ''), wanted) < 0.93:
                         continue
                     seen.add(resid)
                     try:
                         detail = client.detail_info(resid)
-                        if time.monotonic() < deadline and matches(detail, kind, wanted, year, season, image_paths):
+                        if (time.monotonic() < deadline and not detail.get('vipflag')
+                                and matches(detail, kind, wanted, year, season, image_paths)):
                             found.extend(self._streams(client, kind, resid, season, episode, detail))
                     except Exception:
                         continue
-        # Preserve todas as opções encontradas, sem duplicar URLs idênticas.
-        unique = {}
-        for stream in found:
-            unique.setdefault(stream['url'], stream)
-        return list(unique.values())
+        return self._unique_streams(found)
 
     def streams(self, kind, resid, season=None, episode=None):
         with self._lock:
             return self._streams(self._get_client(), kind, resid, season, episode)
 
     def _streams(self, client, kind, resid, season=None, episode=None, detail=None):
-        ep = ''
+        episode_resid = ''
         if kind == 'series':
             detail = detail if detail is not None else client.detail_info(resid)
-            if not detail.get('found') or not detail.get('is_series') or int(season) != (detail.get('season') or 1):
+            if not detail.get('found') or not detail.get('is_series') or detail.get('vipflag'):
                 return []
-            match = next((e for e in client.episodes_items(resid) if e['num'] == int(episode)), None)
+            try:
+                requested_season = int(season)
+                requested_episode = int(episode)
+            except (TypeError, ValueError):
+                return []
+            if requested_season != (detail.get('season') or 1):
+                return []
+            match = next((item for item in client.episodes_items(resid)
+                          if item.get('num') == requested_episode and not item.get('vipflag')), None)
             if not match:
                 return []
-            ep = str(match['resid'])
-        info = client.playback_info(resid, ep)
+            episode_resid = str(match['resid'])
+        elif kind != 'movie':
+            return []
+
+        info = client.playback_info(resid, episode_resid, audio=DEFAULT_AUDIO_LANGUAGE)
         if info.get('code') != 200 or info.get('previewduration'):
             return []
-        return [{'name': 'Kydra', 'title': s.get('label') or s.get('quality') or 'Reproduzir', 'url': s['url']}
-                for s in info.get('streams', []) if s.get('url', '').startswith(('https://', 'http://')) and not s.get('vipflag')]
+        tracks = [stream for stream in (info.get('streams') or [])
+                  if isinstance(stream, dict)]
+        requested_language = DEFAULT_AUDIO_LANGUAGE.casefold().replace('-', '_')
+        localized_tracks = [
+            track for track in tracks
+            if not track.get('language')
+            or str(track['language']).strip().casefold().replace('-', '_') == requested_language
+        ]
+        if localized_tracks:
+            tracks = localized_tracks
+
+        streams = []
+        for stream in tracks:
+            url = stream.get('url')
+            # A real URL in playback is the upstream's availability decision;
+            # VIP/login flags may remain set for an entitled guest/trial stream.
+            if (not isinstance(url, str) or urlsplit(url).scheme.lower() not in ('http', 'https')):
+                continue
+            quality = str(stream.get('quality') or '').strip()
+            label = str(stream.get('label') or '').strip()
+            if quality and quality.casefold() not in label.casefold():
+                title = f'{quality} · {label}' if label else quality
+            else:
+                title = label or quality or 'Reproduzir'
+            streams.append({'name': 'ZappTV', 'title': title, 'url': url})
+        return self._unique_streams(streams)
+
+    @staticmethod
+    def _unique_streams(streams):
+        """Remove retransmissões idênticas, mas preserva qualidades no mesmo master URL."""
+        unique = {}
+        for stream in streams:
+            unique.setdefault((stream['url'], stream['title']), stream)
+        return list(unique.values())
 
     def _meta(self, kind, detail):
         meta = {'id': f'{self.prefix}:{detail["resid"]}', 'type': kind, 'name': detail['title']}
-        for source, target in [('posterurl', 'poster'), ('bgposterurl', 'background'), ('description', 'description')]:
+        for source, target in (
+                ('posterurl', 'poster'), ('bgposterurl', 'background'),
+                ('description', 'description')):
             if detail.get(source):
                 meta[target] = detail[source]
         if detail.get('year'):

@@ -1,1 +1,1 @@
-"""Cliente e schema de referência da fonte."""
+"""Schema protobuf and title/image helpers bundled with the ZappTV source."""

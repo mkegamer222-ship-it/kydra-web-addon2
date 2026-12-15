@@ -15,11 +15,11 @@ class RateLimitTest(unittest.TestCase):
         now[0] = 60
         self.assertTrue(limiter.allow('1.1.1.1', 'stream', 2))
 
-    def test_media_scope_can_disable_global_limit(self):
+    def test_scope_can_disable_global_limit(self):
         limiter = RateLimiter()
-        self.assertTrue(limiter.allow('1.1.1.1', 'media', 2, global_limit=0))
-        self.assertTrue(limiter.allow('1.1.1.1', 'media', 2, global_limit=0))
-        self.assertFalse(limiter.allow('1.1.1.1', 'media', 2, global_limit=0))
+        self.assertTrue(limiter.allow('1.1.1.1', 'local', 2, global_limit=0))
+        self.assertTrue(limiter.allow('1.1.1.1', 'local', 2, global_limit=0))
+        self.assertFalse(limiter.allow('1.1.1.1', 'local', 2, global_limit=0))
         self.assertTrue(limiter.allow('1.1.1.1', 'stream', 2, global_limit=1))
 
     def test_capacity_does_not_evict_active_clients(self):

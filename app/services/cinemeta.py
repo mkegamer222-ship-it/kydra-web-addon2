@@ -1,9 +1,9 @@
-"""Consulta metadados IMDb do catálogo Cinemeta para localizar conteúdo nas fontes."""
+"""Consulta metadados e catálogos IMDb do Cinemeta."""
 import json
 import re
 import threading
 import time
-from functools import lru_cache
+
 from urllib.parse import quote
 from urllib.error import HTTPError
 from urllib.request import Request
@@ -34,10 +34,54 @@ def _reset():
         _FAIL_UNTIL = 0.0
 
 
-@lru_cache(maxsize=512)
 def lookup(kind, imdb_id):
+    """Metadados do Cinemeta, com cache que **não** guarda falha.
+
+    ``lru_cache`` sobre a função inteira prendia a exceção: uma queda de rede de
+    um segundo inutilizava aquele ``tt`` para sempre (o resultado negativo ficava
+    cacheado e nunca era refeito). Como todas as fontes dependem do título, a
+    addon parava de puxar e continuava parada depois que a rede voltava.
+
+    Aqui só o **sucesso** é guardado, e numa estrutura própria com TTL: falha
+    volta a ser tentada na próxima chamada.
+    """
     if kind not in ('movie', 'series') or not re.fullmatch(r'tt\d{1,12}', imdb_id):
         raise ValueError('Identificador inválido')
+    cached = _cache_get(kind, imdb_id)
+    if cached is not None:
+        return cached
+    meta = _fetch(kind, imdb_id)
+    _cache_put(kind, imdb_id, meta)
+    return meta
+
+
+_CACHE = {}
+_CACHE_LOCK = threading.Lock()
+_CACHE_TTL = 6 * 3600.0
+
+
+def _cache_get(kind, imdb_id):
+    key = (kind, imdb_id)
+    with _CACHE_LOCK:
+        entry = _CACHE.get(key)
+        if not entry:
+            return None
+        if entry[1] < time.monotonic():
+            _CACHE.pop(key, None)
+            return None
+        return entry[0]
+
+
+def _cache_put(kind, imdb_id, meta):
+    key = (kind, imdb_id)
+    with _CACHE_LOCK:
+        if len(_CACHE) >= 512:
+            # Descarte simples: o cache é só economia de rede, não contrato.
+            _CACHE.clear()
+        _CACHE[key] = (meta, time.monotonic() + _CACHE_TTL)
+
+
+def _fetch(kind, imdb_id):
     if _blocked():
         raise RuntimeError('Cinemeta temporariamente indisponível')
     url = f'https://v3-cinemeta.strem.io/meta/{kind}/{imdb_id}.json'

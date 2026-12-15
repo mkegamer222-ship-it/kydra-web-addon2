@@ -1,8 +1,8 @@
 """Aquecimento opcional do processo no boot (``KYDRA_WARMUP=1``).
 
-Elimina a latência do primeiro usuário: sessão da fonte ZapZap, playlist de
-canais ao vivo e conexão/TLS do Cinemeta passam a existir antes da primeira
-requisição real. Desligado por padrão — nenhum teste liga a rede.
+Elimina parte da latência do primeiro usuário: prepara Cinemeta e as conexões
+externas de adaptadores que tenham sido explicitamente configurados. Desligado
+por padrão — nenhum teste liga a rede.
 """
 import logging
 import os
@@ -22,23 +22,34 @@ def start_warmup(app):
     def run():
         try:
             from .services import cinemeta
-            # 1) Cinemeta: resolve DNS + handshake TLS e popula o cache lru.
+            # Resolve DNS/TLS e aquece o cache IMDb antes da primeira requisição.
             try:
                 cinemeta.lookup('movie', 'tt0133093')
             except Exception:
                 logger.info('Warm-up do Cinemeta ignorado')
-            # 2) Fontes: sessão ZapZap e playlist de canais.
+            # Adaptadores explícitos podem preparar uma sessão própria.
             for source in app.config.get('SOURCES', ()):
-                if getattr(source, 'supports_tv', False) and callable(getattr(source, 'catalog', None)):
+                initializer = getattr(source, 'warmup', None)
+                if callable(initializer):
                     try:
-                        source.catalog('tv')
+                        initializer()
                     except Exception:
-                        logger.info('Warm-up da playlist de canais ignorado')
-                if hasattr(source, '_get_client'):
+                        logger.info('Warm-up do adaptador ignorado')
+                elif hasattr(source, '_get_client'):
                     try:
                         source._get_client()
                     except Exception:
-                        logger.info('Warm-up da sessão da fonte ignorado')
+                        logger.info('Warm-up do adaptador ignorado')
+            # Disponibilidade inicial de cada fonte (mesma checagem barata do
+            # /status.json), registrada no log para o deploy já nascer legível.
+            health = getattr(app, 'extensions', {}).get('source_health')
+            if callable(health):
+                for row in health():
+                    logger.info('Fonte %s: %s (%s) em %d ms',
+                                row['name'], 'disponível' if row['available']
+                                else 'indisponível' if row['available'] is False
+                                else 'sem checagem',
+                                row['detail'] or '-', row['checked_ms'])
         except Exception:
             logger.exception('Warm-up falhou (não crítico)')
 

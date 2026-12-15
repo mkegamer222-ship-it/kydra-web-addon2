@@ -13,13 +13,13 @@ from app import create_app
 
 
 class BenchSource:
-    prefix = 'kydra1'
-    display_name = '⚡ ZapZap ⚡'
+    prefix = 'fake'
+    display_name = 'Fonte de teste'
 
     def meta(self, kind, identifier):
-        videos = [{'id': f'kydra1:{identifier}:1:{n}', 'title': f'Episódio {n}',
+        videos = [{'id': f'fake:{identifier}:1:{n}', 'title': f'Episódio {n}',
                    'season': 1, 'episode': n} for n in range(1, 101)]
-        return {'id': f'kydra1:{identifier}', 'type': kind, 'name': 'Título de Teste',
+        return {'id': f'fake:{identifier}', 'type': kind, 'name': 'Título de Teste',
                 'poster': 'https://example.com/p.jpg', 'releaseInfo': '2024',
                 'description': 'Descrição ' * 40, **({'videos': videos} if kind == 'series' else {})}
 
@@ -27,7 +27,7 @@ class BenchSource:
         return [{'name': 'Kydra', 'title': '1080p', 'url': 'https://example.com/v.mp4'}]
 
     def search(self, kind, query):
-        return [{'id': f'kydra1:{n}', 'type': kind, 'name': f'{query} {n}'} for n in range(1, 21)]
+        return [{'id': f'fake:{n}', 'type': kind, 'name': f'{query} {n}'} for n in range(1, 21)]
 
 
 def measure(client, path, count, headers=None):
@@ -49,18 +49,18 @@ def main():
     app.config['ENABLE_CATALOGS'] = True
     # O rate limit local existente (30 streams/min) não faz sentido no bench.
     app.config.update(STREAM_RATE_LIMIT=100000, METADATA_RATE_LIMIT=100000,
-                      GLOBAL_RATE_LIMIT=100000, MEDIA_RATE_LIMIT=100000)
+                      GLOBAL_RATE_LIMIT=100000)
     client = app.test_client()
 
     scenarios = [
         ('GET /manifest.json', '/manifest.json', 200, None),
         ('GET / (home)', '/', 100, None),
         ('GET /health', '/health', 200, None),
-        ('GET /meta/series (100 eps)', '/meta/series/kydra1:123.json', 100, None),
-        ('GET /stream/movie (id)', '/stream/movie/kydra1:123.json', 100, None),
+        ('GET /meta/series (100 eps)', '/meta/series/fake:123.json', 100, None),
+        ('GET /stream/movie (id)', '/stream/movie/fake:123.json', 100, None),
         ('GET /catalog busca', '/catalog/movie/kydra-search/search=Teste.json', 100, None),
         ('GET /manifest.json gzip', '/manifest.json', 200, {'Accept-Encoding': 'gzip'}),
-        ('GET /meta/series gzip', '/meta/series/kydra1:123.json', 100, {'Accept-Encoding': 'gzip'}),
+        ('GET /meta/series gzip', '/meta/series/fake:123.json', 100, {'Accept-Encoding': 'gzip'}),
     ]
     print(f'== benchmark ({label}) ==')
     for name, path, count, headers in scenarios:
