@@ -5,7 +5,7 @@
 
 Esta versão foi importada do ZIP fornecido e executa o Flask em uma Vercel Function Python. Os arquivos em `public/static/` são servidos pela Vercel; mantenha-os sincronizados com `app/static/` ao alterá-los. Para publicar:
 
-1. Importe este repositório na Vercel, com **Root Directory** na raiz e sem sobrescrever os comandos de build/output. Selecione o framework **Flask** nas configurações do projeto; `pyproject.toml` aponta para `wsgi:app`, `.python-version` seleciona Python 3.12 e `requirements.txt` instala as dependências. Remova configurações antigas de build/output ou reescrita que substituam o preset.
+1. Importe este repositório na Vercel, com **Root Directory** na raiz e sem sobrescrever os comandos de build/output. Selecione o framework **Flask** nas configurações do projeto; `pyproject.toml` aponta para `wsgi:app` e declara as dependências, e `.python-version` seleciona Python 3.12. `requirements.txt` contém a mesma lista para instalações locais; mantenha as duas listas sincronizadas. Remova configurações antigas de build/output ou reescrita que substituam o preset.
 2. Em **Settings → Environment Variables**, configure, se necessárias, as variáveis descritas em “Chaves e disponibilidade” (por exemplo, `TMDB_API_KEY` e `FILMOQUIZ_DEVICE_ID`). Não inclua segredos no Git. Não copie `RENDER_EXTERNAL_URL` para a Vercel: essa variável substituiria a origem dos links.
 3. Faça o deploy e verifique `/health`, `/`, `/manifest.json`, um arquivo em `/static/` e a reprodução real num cliente compatível. A disponibilidade das fontes depende dos serviços externos e do acesso de rede da Vercel.
 

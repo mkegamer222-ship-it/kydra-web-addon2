@@ -9,6 +9,8 @@ def test_vercel_entrypoint_and_configuration():
     config = json.loads(Path('vercel.json').read_text())
     pyproject = tomllib.loads(Path('pyproject.toml').read_text())
     assert pyproject['tool']['vercel']['entrypoint'] == 'wsgi:app'
+    requirements = Path('requirements.txt').read_text().splitlines()
+    assert set(pyproject['project']['dependencies']) == set(requirements)
     assert 'rewrites' not in config
     assert config['functions']['wsgi.py']['includeFiles'] == 'app/**'
     from wsgi import app
