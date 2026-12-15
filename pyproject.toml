@@ -1,2 +1,18 @@
+[project]
+name = "kydra-web-addon"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "Flask>=3.0,<4",
+    "cryptography>=42,<47",
+    "protobuf>=7.35.1,<8",
+    "gunicorn>=22,<24",
+    "urllib3>=2.6,<3",
+    "Brotli>=1.2,<2",
+]
+
 [tool.vercel]
 entrypoint = "wsgi:app"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
