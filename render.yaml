@@ -3,14 +3,43 @@ services:
     name: kydra-addon
     runtime: python
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn --bind 0.0.0.0:$PORT --worker-class gthread --workers 1 --threads 8 --timeout 60 --keep-alive 65 --worker-tmp-dir /dev/shm wsgi:app
+    # --backlog curto: com 8 threads, uma fila TCP profunda só transforma
+    #   sobrecarga em latência extrema (o cliente espera sem ninguém lendo o
+    #   socket). Melhor o excesso ser recusado na borda do que travar tudo.
+    # --graceful-timeout: dá tempo às requisições em curso num deploy/restart
+    #   sem estender a janela em que o worker antigo segura conexões.
+    startCommand: gunicorn --bind 0.0.0.0:$PORT --worker-class gthread --workers 1 --threads 16 --timeout 60 --backlog 128 --graceful-timeout 25 --keep-alive 65 --worker-tmp-dir /dev/shm wsgi:app
     healthCheckPath: /health
     envVars:
       - key: TRUST_PROXY_HOPS
         value: "1"
       - key: PYTHON_VERSION
         value: 3.14.10
+      # Limites por IP em janela móvel de 60 segundos (streams e metadados/busca).
+      - key: KYDRA_STREAM_RATE_LIMIT
+        value: "12"
+      - key: KYDRA_METADATA_RATE_LIMIT
+        value: "45"
+      # Teto global por minuto mesmo quando não há saturação.
+      - key: GLOBAL_RATE_LIMIT_IDLE
+        value: "480"
+      # Evita sondas externas em cada inicialização.
       - key: KYDRA_WARMUP
-        value: "1"
+        value: "0"
       - key: KYDRA_DISK_CACHE
         value: "1"
+      # Busca e anúncio do catálogo. Sem isso o manifesto não anuncia
+      # `kydra-search` e o Poseidon só responde quando o Stremio manda um `tt`
+      # (que depende de Cinemeta/TMDB). Com a busca, o usuário acha o título
+      # por nome e abre `poseidon:<vod_id>` direto.
+      - key: KYDRA_CATALOGS
+        value: "1"
+      - key: KYDRA_ANNOUNCE_CATALOGS
+        value: "1"
+      # Desliga sondas externas por status; habilite temporariamente para diagnóstico.
+      - key: KYDRA_STATUS
+        value: "0"
+      # Chave opcional para enriquecer metadados com títulos alternativos do TMDB.
+      # sync: false = valor fica só no painel do Render, nunca neste arquivo.
+      - key: TMDB_API_KEY
+        sync: false

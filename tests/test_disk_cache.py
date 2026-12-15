@@ -54,6 +54,16 @@ class DiskCacheTest(unittest.TestCase):
         again = BoundedCache(ttl=30, disk=DiskCache(path=self.path), disk_ns='x')
         self.assertEqual(again.get(('k',), lambda: {'ok': 1}), {'ok': 1})
 
+    def test_none_results_are_not_persisted(self):
+        calls = []
+        first = BoundedCache(ttl=30, disk=DiskCache(path=self.path), disk_ns='x')
+        self.assertIsNone(first.get(('missing',), lambda: (calls.append(1), None)[1]))
+
+        # Null is the disk-cache miss sentinel; don't write negative values as hits.
+        second = BoundedCache(ttl=30, disk=DiskCache(path=self.path), disk_ns='x')
+        self.assertIsNone(second.get(('missing',), lambda: (calls.append(1), None)[1]))
+        self.assertEqual(len(calls), 2)
+
     def test_corrupt_file_degrades_to_memory(self):
         with open(self.path, 'wb') as handle:
             handle.write(b'isto nao e sqlite')
@@ -85,29 +95,27 @@ class DiskCacheTest(unittest.TestCase):
             self.assertIsNotNone(app.extensions['disk_cache'])
             self.assertIsNotNone(app.extensions['metadata_cache'].disk)
             self.assertIsNotNone(app.extensions['source_meta_cache'].disk)
-            # Relay/playlists ficam de fora (URLs com token de minutos).
-            self.assertIsNone(app.extensions['relay_playlist_cache'].disk)
 
     def test_source_meta_survives_a_restart_end_to_end(self):
         calls = []
 
         class Fonte:
-            prefix = 'kydra1'
+            prefix = 'fake'
 
             def meta(self, kind, resid):
                 calls.append(resid)
-                return {'id': f'kydra1:{resid}', 'type': kind, 'name': 'Série Boa'}
+                return {'id': f'fake:{resid}', 'type': kind, 'name': 'Série Boa'}
 
         env = {'KYDRA_DISK_CACHE': '1', 'KYDRA_DISK_CACHE_PATH': self.path}
         with patch.dict(os.environ, env):
             first = create_app([Fonte()]).test_client()
-            self.assertEqual(first.get('/meta/movie/kydra1:12.json').json['meta']['name'],
+            self.assertEqual(first.get('/meta/movie/fake:12.json').json['meta']['name'],
                              'Série Boa')
             self.assertEqual(len(calls), 1)
 
             # "Reinício": nova aplicação (memória nova), mesmo disco.
             second = create_app([Fonte()]).test_client()
-            self.assertEqual(second.get('/meta/movie/kydra1:12.json').json['meta']['name'],
+            self.assertEqual(second.get('/meta/movie/fake:12.json').json['meta']['name'],
                              'Série Boa')
             self.assertEqual(len(calls), 1, 'a meta deve vir do disco')
 

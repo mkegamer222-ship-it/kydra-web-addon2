@@ -11,7 +11,7 @@ class NuvioSearchTest(unittest.TestCase):
     def setUp(self):
         class FakeSource:
             prefix = None
-            display_name = '🎭 Carnaval 🎭'
+            display_name = 'Fonte de teste'
             def streams_for_imdb(self, kind, metadata, season=None, episode=None):
                 return [{'url': 'https://cdn.example/movie.m3u8', 'title': 'HD'}]
         app = create_app([FakeSource()])
@@ -24,7 +24,7 @@ class NuvioSearchTest(unittest.TestCase):
     def test_nuvio_search_to_source_for_movie_and_episode(self, search, lookup, metadata):
         manifest = self.client.get('/manifest.json').json
         self.assertEqual(manifest['resources'], ['meta', 'stream'])
-        self.assertEqual(manifest['catalogs'], [])
+        self.assertEqual([row['id'] for row in manifest['catalogs']], ['kydra-search', 'kydra-search'])
         for kind in ('movie', 'series'):
             search.return_value = [{'id': 'tt1234567', 'type': kind, 'name': 'Ação & Filme'}]
             lookup.return_value = {'id': 'tt1234567', 'type': kind, 'name': 'Ação & Filme',
@@ -36,7 +36,7 @@ class NuvioSearchTest(unittest.TestCase):
             self.assertEqual(item['id'], results[0]['id'])
             video_id = item['videos'][0]['id'] if kind == 'series' else item['id']
             stream = self.client.get(f'/stream/{kind}/{video_id}.json').json['streams'][0]
-            self.assertEqual(stream['name'], '🎬 Kydra Web · 🎭 Carnaval 🎭')
+            self.assertEqual(stream['name'], '🎬 Kydra Web · Fonte de teste')
             self.assertEqual(stream['url'], 'https://cdn.example/movie.m3u8')
 
     @patch('app.routes.cinemeta.search', side_effect=OSError('offline'))

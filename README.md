@@ -1,10 +1,66 @@
 # Kydra — addon para Stremio e Nuvio
 
-Base modular para filmes, séries e canais ao vivo. O backend Python/Flask pode ser implantado como Web Service no Render; o repositório também inclui integração com Cloudflare Pages e Workers. A home e os arquivos estáticos podem ser publicados no Pages, enquanto Pages Functions ou um Worker encaminham as rotas da API para um backend Python HTTPS. A página inicial mostra nome, disponibilidade do serviço, quantidade de fontes configuradas, nomes de exibição das fontes de filmes e séries e links para instalar e visualizar o manifest.
+
+## Deploy na Vercel
+
+Esta versão foi importada do ZIP fornecido e executa o Flask em uma Vercel Function Python; as rotas, inclusive `/static/`, passam pela mesma aplicação. Para publicar:
+
+1. Importe este repositório na Vercel, com **Root Directory** na raiz e sem sobrescrever os comandos de build/output. O `vercel.json` encaminha as requisições para `api/index.py`; `.python-version` seleciona Python 3.12 e `requirements.txt` instala as dependências.
+2. Em **Settings → Environment Variables**, configure, se necessárias, as variáveis descritas em “Chaves e disponibilidade” (por exemplo, `TMDB_API_KEY` e `FILMOQUIZ_DEVICE_ID`). Não inclua segredos no Git. Não copie `RENDER_EXTERNAL_URL` para a Vercel: essa variável substituiria a origem dos links.
+3. Faça o deploy e verifique `/health`, `/`, `/manifest.json`, um arquivo em `/static/` e a reprodução real num cliente compatível. A disponibilidade das fontes depende dos serviços externos e do acesso de rede da Vercel.
+
+A função tem duração máxima configurada de 60 segundos, sujeita aos limites e às opções do plano Vercel. Não é um servidor persistente: instâncias podem ser suspensas ou reiniciadas, tarefas em segundo plano após a resposta podem não terminar, e caches, sessões, disjuntores e limites em memória são independentes por instância. `/tmp` é efêmero e não é compartilhado; `KYDRA_DISK_CACHE=1` não oferece persistência durável. Opcionalmente, configure `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN` para o cache remoto já suportado, sem presumir que ele sincronize sessões ou limites. `KYDRA_WARMUP` deve permanecer desligado em serverless. Em produção, considere `KYDRA_STATUS=0`; `/status.json` é público quando habilitado.
+
+O esquema HTTPS encaminhado pela Vercel é reconhecido para gerar links corretos. `TRUST_PROXY_HOPS` continua desativado por padrão: os limites por IP podem não identificar clientes individualmente sem uma configuração de proxy validada; só o habilite após confirmar a cadeia de proxies confiáveis, pois confiar em cabeçalhos arbitrários permite burlar limites. Os limites locais não são proteção global contra abuso; use proteção de borda apropriada. A integração Cloudflare preexistente não foi revalidada com o projeto importado.
+
+Aplicação Flask para o protocolo Stremio, com página de instalação, manifest, metadados e endpoints de streams.
+
+## Fontes ativas
+
+Três fontes estão registradas por padrão:
+
+- **ZappTV**, prefixo público `zeus:` e nome público exato **`⚡Zeus⚡`**.
+- **CarnavalFlicks**, prefixo público `atena:` e nome público exato **`🦉Atena🦉`**.
+- **FilmoQuiz**, prefixo público `poseidon:` e nome público exato **`🌊Poseidon🌊`**.
+
+O manifest anuncia `movie`, `series`, os recursos `meta` e `stream`, e os prefixos IMDb (`tt`) e das fontes que têm IDs próprios. Os prefixos antigos `zapptv:` e `carnavalflicks:` continuam aceitos nas rotas para links existentes, mas não são anunciados. O provedor Hades foi removido; IDs `hades:` antigos não são mais atendidos. IDs internos dos provedores nunca são tratados como IDs IMDb. A correspondência de IMDb usa títulos conhecidos, tipo e temporada; no CarnavalFlicks, `publishTime` é apenas um sinal auxiliar porque pode representar a entrada no catálogo, não a estreia.
+
+ZappTV e CarnavalFlicks retornam URLs HTTP(S) realmente entregues pelas respectivas APIs. A ZappTV devolve uma lista de faixas sem parâmetro de resolução no endpoint de playback; o addon preserva URLs válidas, prioriza 1080p e mantém 720p. Flags VIP/login não descartam uma URL que a API efetivamente entregou à sessão, mas previews e URLs vazias/inválidas continuam excluídos. CarnavalFlicks tenta `resolution=3` (1080p) mesmo quando o metadado de qualidade indica um tier premium; só retorna essa faixa se `getVideo2` fornecer uma URL válida, não expirada e sem negação explícita. Também mantém `resolution=2` (720p) como fallback. Playback negado, preview, bloqueio, expiração e URLs inválidas são rejeitados.
+
+O **FilmoQuiz** (`🌊Poseidon🌊`) usa a API do aplicativo FilmoQuiz (kit de integração 1.0.0): sessão de convidado em `/comm/init`, busca em `/SearchV2` e detalhe em `/Detail`. A API só conhece IDs internos (`vod_id`), então um pedido IMDb é resolvido por título (principal, original e alternativos) + ano + temporada, com confirmação no `/Detail` antes de publicar qualquer stream; `poseidon:<vod_id>` vai direto ao detalhe. O catálogo nomeia cada temporada como um título próprio (`Série - Temporada 2`) e o episódio vem da posição em `vod_collection` (0-based, pois o campo `collection` pode não ser contíguo). A URL de reprodução é sempre `down_url` + resolução + `/hls/index.m3u8`, uma faixa por resolução efetivamente listada no detalhe, e só URLs HTTP(S) válidas são aceitas. `/meta` usa o `/Detail` (com o que já foi visto no `/stream` como fallback) para montar a ficha de séries. Prévia, anúncio, VIP e DRM não são contornados, nenhum ID interno vira IMDb e o addon não envia telemetria de reprodução.
+
+#### Como o Poseidon "puxa" de verdade
+
+O caminho de reprodução tem três pré-requisitos, e cada um tem um jeito de faltar:
+
+1. **Sessão** — `/SearchV2` e `/Detail` exigem `token`. A primeira chamada autenticada do processo sai sem token, recebe `10002` e o cliente abre a sessão em `/comm/init` sozinho (uma vez por renovação, sem laço). `KYDRA_WARMUP=1` já deixa a sessão pronta no boot.
+2. **Título** — sem `name` nos metadados (Cinemeta fora, sem `TMDB_API_KEY`) não existe como confirmar o vínculo IMDb. O addon responde vazio e registra o motivo em `/status.json` → `sources[].last.reason`; **não** chuta o `vod_id` do pedido.
+3. **Um ID que o addon conheça** — `poseidon:<vod_id>` sempre funciona. Para o usuário chegar nele sem depender de metadados, ligue `KYDRA_CATALOGS=1` (serve `/catalog/.../kydra-search/search=...`) e `KYDRA_ANNOUNCE_CATALOGS=1` (anuncia o catálogo no manifest). O Blueprint `render.yaml` liga os dois.
+
+Com o catálogo ligado, o caminho no Stremio é: buscar pelo nome → abrir a ficha → escolher a faixa. Sem ele, o Poseidon só responde a pedidos `tt` cuja correspondência por título confirme no `/Detail`.
+
+O transporte segue o kit à risca: 17 cabeçalhos assinados em minúsculas **na ordem do fio** (não só no dicionário do `Request`), `content-type` presente e por último, `sign` em hex maiúsculo e a assinatura do corpo sobre os valores crus. O `device-id` do kit é público (está no código), então o addon deriva um identificador próprio quando `FILMOQUIZ_DEVICE_ID` não é configurado — dois deploys não dividem a mesma sessão de convidado.
+
+A rota de reprodução está ativa por padrão; a fonte P2P RedeTorrent que antes usava o nome `🌊Poseidon🌊` foi removida do registro, e o adaptador não faz mais parte do código. A antiga pausa global e as variáveis `KYDRA_PLAYBACK_PAUSED` / `KYDRA_PLAYBACK_PAUSE_MESSAGE` foram removidas.
+
+Catálogos próprios de busca ficam habilitados por padrão (`KYDRA_CATALOGS=1` / `KYDRA_ANNOUNCE_CATALOGS=1`) e podem ser desligados por ambiente. A página inicial e `GET /status.json` mostram a quantidade de fontes configuradas; isso indica configuração, não garante a disponibilidade do serviço externo. Para reduzir a espera quando uma API está lenta, a rota IMDb limita a espera inicial por metadados a 1 s, devolve a primeira resolução útil (com até 0,75 s de margem para as demais) e deixa tarefas pendentes concluírem em background; as sondas de status também rodam em paralelo com um prazo total compartilhado.
+
+### Chaves e disponibilidade
+
+Cada fonte expõe uma checagem barata de disponibilidade (`probe`): a ZappTV abre sessão de convidado e faz uma busca neutra, a CarnavalFlicks pega a `securityKey` e busca, e o FilmoQuiz abre sessão e faz uma busca neutra. O resultado aparece em `GET /status/sources.json` (`available`, `detail`, `checked_ms`), no `source_health` de `GET /status.json` e no log do boot quando `KYDRA_WARMUP=1`. A sonda é medida no máximo a cada 20 s, tem prazo de 6 s e nunca devolve token.
+
+As chaves ficam no **Environment do painel do Render** (nada de valor no repositório). O addon lê o ambiente de forma tolerante ao nome digitado:
+
+- **TMDB** — aceita `TMDB_API_KEY` ou qualquer variável com `TMDB` + `KEY`/`CHAVE`/`TOKEN`. Enriquece os metadados IMDb com títulos alternativos para a busca nas fontes.
+- **CarnavalFlicks** — aceita `CARNAVAL_SECURITY_KEY`/`CARNAVALFLICKS_SECURITY_KEY`; quando a chave configurada decifra, ela substitui a requisição remota de `securityKey`.
+
+O FilmoQuiz não usa chave de API configurável: a assinatura e a credencial de convidado são as do aplicativo (kit 1.0.0). Opcionalmente, `FILMOQUIZ_HOST`/`POSEIDON_HOST` troca o domínio principal e `FILMOQUIZ_DEVICE_ID`/`POSEIDON_DEVICE_ID` fixa o `device-id` da sessão — recomenda-se fixar em produção para manter a mesma sessão entre reinícios do disco efêmero.
+
+`GET /status.json` mostra, em `keys`, **qual variável** foi encontrada para cada uma (`configured` + `variable`) — nunca o valor. É a forma de confirmar que a variável do painel chegou ao processo.
 
 ## Executar localmente
 
-Requer Python 3.12+.
+Requer Python 3.12 ou superior.
 
 ```sh
 python -m venv .venv
@@ -13,143 +69,84 @@ pip install -r requirements.txt
 python -m flask --app wsgi run --host 0.0.0.0 --port 5000
 ```
 
-Abra `http://localhost:5000`. Para instalar no Stremio, use o botão ou copie o endereço de `/manifest.json`. O Stremio normalmente exige HTTPS para addons remotos.
-
-### Instalar no Nuvio
-
-O Nuvio também aceita addons pelo protocolo Stremio; não é necessário instalar um plugin separado. Use o mesmo manifest HTTPS do Kydra:
-
-1. Em uma página do Kydra acessada por HTTPS, use **Adicionar ao Nuvio** para abrir o app em versões que suportam links `nuvio://`. O botão requer o aplicativo no mesmo dispositivo.
-2. Se o aplicativo não abrir ou não suportar o link, copie o manifest na página e, no Nuvio, abra **Configurações → Addons → Adicionar addon**, cole o link HTTPS e confirme a instalação. Os nomes das opções podem variar conforme a versão do app.
-3. Use a busca normal do Stremio/Nuvio e abra um filme ou episódio vindo de outro catálogo; o Kydra continua resolvendo streams pelo IMDb sem criar prateleiras próprias.
-
-O manifest não anuncia catálogos: isso evita consultas de busca a cada tecla e remove as prateleiras personalizadas de filmes, séries e canais ao vivo. A busca e as prateleiras vêm dos outros addons instalados; o Kydra atua na resolução de streams quando um item compatível é aberto. As prateleiras próprias de canais ao vivo também deixam de aparecer. Se o addon já estiver instalado, atualize-o ou reinstale-o após o deploy.
-
-Em HTTP, o botão do Nuvio leva ao guia manual, pois links `nuvio://` usam HTTPS. Instale separadamente em cada aplicativo. Para uso em outro dispositivo, o endereço do manifest precisa ser acessível por ele: `localhost` aponta para o próprio dispositivo, não para o servidor. Em produção, use a URL HTTPS pública do deploy. A compatibilidade efetiva e a reprodução devem ser verificadas no dispositivo e na versão do Nuvio utilizados.
-
-## Cloudflare Pages e Workers
-
-### Como esta integração funciona
-
-O backend continua sendo Python/Flask. Ele usa `cryptography`, `urllib3` com sockets, `ThreadPoolExecutor` e cache SQLite; portanto, não deve ser tratado como um script que possa ser executado diretamente pelo runtime JavaScript de Pages Functions ou de um Worker. Esta integração não faz uma falsa portabilidade do backend: ela deixa a interface e os assets estáticos no **Cloudflare Pages** e encaminha as rotas Stremio para um backend Python HTTPS já implantado (por exemplo, o serviço Render existente).
-
-Há dois modos, que podem ser usados separadamente:
-
-- **Pages**: publica a home e `/static/*` como assets estáticos; `functions/_middleware.js` encaminha `/health`, `/manifest.json`, `/catalog/*`, `/meta/*`, `/stream/*` e `/hls/*` ao backend.
-- **Worker**: `cloudflare/worker.js` é um gateway transparente que encaminha todas as rotas ao backend. Use este modo se quiser colocar um hostname/rota de Worker diretamente na frente do serviço.
-
-Para executar o backend *sem* um serviço Python externo, seria necessário reescrever as integrações para as APIs do runtime Workers e substituir as dependências e o estado local; isso não faz parte desta camada de implantação.
-
-### Publicar no Cloudflare Pages
-
-1. Implante primeiro o backend Python em um host acessível por HTTPS e anote a URL de origem, por exemplo `https://seu-servico.onrender.com`.
-2. Crie o projeto Pages `kydra-web-pages` (ou altere o nome em `wrangler.pages.jsonc`). Na raiz do repositório, use o comando de build `python scripts/build_cloudflare_pages.py` e o diretório de saída `cloudflare/pages/public`. O script renderiza a home a partir do template Flask e copia os assets, sem instalar as dependências Python do addon.
-3. Configure `KYDRA_ORIGIN` como variável de ambiente do **Pages Functions** tanto em Preview quanto em Production, com a URL HTTPS do backend e sem caminho adicional. Para desenvolvimento local, crie um `.dev.vars` na raiz (o arquivo já é ignorado pelo Git):
-
-   ```dotenv
-   KYDRA_ORIGIN=https://seu-servico.onrender.com
-   ```
-
-4. No backend, configure `PUBLIC_BASE_URL` com a URL pública do Pages ou do domínio customizado, sem barra final, por exemplo `https://kydra-web-pages.pages.dev`. Isso faz o manifest e os streams de canais ao vivo devolverem links no hostname público do Cloudflare; `RENDER_EXTERNAL_URL` continua como fallback para instalações Render existentes.
-5. Para testar e publicar com Wrangler:
-
-   ```sh
-   python scripts/build_cloudflare_pages.py
-   npx wrangler@latest --config wrangler.pages.jsonc pages dev cloudflare/pages/public
-   npx wrangler@latest pages project create kydra-web-pages  # apenas na primeira vez
-   sh scripts/deploy_cloudflare_pages.sh
-   ```
-
-   O script de deploy sempre gera `cloudflare/pages/public` antes de executar `wrangler pages deploy`, evitando que o Wrangler procure uma pasta de assets inexistente. O diretório `functions/` na raiz é detectado pelo Pages e contém o proxy da API. Se usar o Pages conectado ao Git pelo dashboard, use o preset **None**, raiz `/`, build command `python scripts/build_cloudflare_pages.py` e output directory `cloudflare/pages/public`; deixe o Pages fazer o deploy e não configure `wrangler deploy` como deploy command. Defina `KYDRA_ORIGIN` nas variáveis/secrets de Functions para Preview e Production.
-
-   **Importante:** `wrangler deploy` sem `pages` é o comando de Workers e não publica um projeto Pages. Sem um arquivo Wrangler padrão, ele pode perguntar se `functions/` indica Pages e escolher `no` em builds não interativos; em seguida procura assets estáticos que não existem porque `cloudflare/pages/public` é gerado e ignorado pelo Git. O arquivo padrão `wrangler.jsonc` agora aponta para o gateway Worker para que builds de Worker não façam essa detecção ambígua. Para Pages use sempre `wrangler pages deploy` (o script acima) e as configurações Pages do dashboard.
-
-### Publicar o gateway como Worker
-
-O Worker independente não publica a home estática; ele encaminha todas as rotas ao backend configurado. Configure `KYDRA_ORIGIN` em **Workers & Pages → Worker → Settings → Variables and Secrets** (ou no `.dev.vars` local) e associe o Worker ao hostname/rota desejado. O `wrangler.jsonc` na raiz é a configuração padrão para Workers Builds e aponta para `cloudflare/worker.js`; assim, o deploy não depende de assets estáticos nem pergunta se `functions/` é uma implantação Pages.
-
-```sh
-npx wrangler@latest dev
-npx wrangler@latest deploy
-```
-
-A configuração equivalente explícita continua disponível em `wrangler.worker.jsonc` (`npx wrangler@latest --config wrangler.worker.jsonc deploy`).
-
-A origem é validada como HTTPS (HTTP só é aceito para `localhost` durante desenvolvimento), e os cabeçalhos de encaminhamento enviados pelo cliente são substituídos pelo gateway. As respostas da API não são armazenadas no cache do subrequest do Worker. O hostname público do Worker também deve ser configurado como `PUBLIC_BASE_URL` no backend para gerar links absolutos coerentes.
-
-### Verificações
-
-```sh
-python -m unittest discover -s tests -v
-node --test tests/cloudflare_proxy.test.mjs
-```
+Abra `http://localhost:5000`. O endereço do manifest é `/manifest.json`; addons remotos no Stremio normalmente precisam de HTTPS.
 
 ## Render
 
-1. Conecte o repositório ao Render e crie um **Blueprint**, usando o `render.yaml`.
-2. Depois do deploy, acesse a URL HTTPS do serviço e adicione o manifest ao Stremio.
-3. Opcionalmente, defina `TMDB_API_KEY` (chave v3) para buscar títulos em português e no idioma original, melhorando a identificação na fonte ZapZap. Sem a chave, usa-se o título do Cinemeta.
-4. `PORT` é fornecida pelo Render; `/health` verifica apenas se o servidor responde. O plano gratuito pode adormecer e demorar a responder.
-5. O Blueprint usa Gunicorn com **um worker e oito threads**, dimensionado para reduzir memória duplicada no Render Free sem transformar chamadas externas lentas em processos extras, `--keep-alive 65` para manter a conexão do roteador e `--worker-tmp-dir /dev/shm` para o heartbeat do worker não depender de disco. Se o serviço já existia e não atualizar o comando automaticamente, em **Settings → Start Command** use `gunicorn --bind 0.0.0.0:$PORT --worker-class gthread --workers 1 --threads 8 --timeout 60 --keep-alive 65 --worker-tmp-dir /dev/shm wsgi:app` e faça um novo deploy. A variável `KYDRA_WARMUP=1` (ativada no `render.yaml`) aquece a sessão da fonte ZapZap, a playlist de canais e a conexão do Cinemeta no boot, para o primeiro usuário não pagar essas latências; remova a variável para desativar. A variável `KYDRA_DISK_CACHE=1` (também no `render.yaml`) liga o cache em disco de busca e metadados — sobrevive a reinícios da instância e é apagado no deploy, como o resto do disco efêmero do Free. O modo Free pode suspender o serviço após inatividade; a latência do primeiro acesso após a suspensão é da plataforma e não pode ser removida com otimizações no app. A página usa imagens otimizadas e os arquivos estáticos ficam em cache por uma hora.
+1. Conecte o repositório ao Render e crie um Blueprint usando `render.yaml`.
+2. Após o deploy, confira `/health` e `/manifest.json` na URL HTTPS do serviço. Para diagnóstico temporário, defina `KYDRA_STATUS=1` e consulte `/status.json`.
+3. O Blueprint mantém `KYDRA_WARMUP=0` para evitar chamadas externas no boot. `KYDRA_WARMUP=1` aquece Cinemeta e as fontes, mas gera tráfego adicional.
+4. `KYDRA_DISK_CACHE=1` habilita o cache SQLite local configurado no Blueprint. O disco do plano gratuito é efêmero.
+5. O Blueprint usa Gunicorn com um worker e 16 threads. `PORT` e `TRUST_PROXY_HOPS` são configurados pela plataforma/Blueprint. O número de proxies confiáveis deve corresponder à implantação; não aceite cabeçalhos encaminhados diretamente de clientes, ou os limites por IP poderão ser burlados.
 
-## Desempenho
+O plano gratuito pode suspender o serviço após inatividade; a primeira requisição após a suspensão pode demorar por causa da plataforma.
 
-O backend foi otimizado com base em uma pesquisa aprofundada de 100 páginas (`docs/pesquisa-otimizacao-backend.md`):
+### Banda de saída e proteção
 
-- **Pooling de conexões HTTP** (`app/services/http.py`, sobre `urllib3`): todas as chamadas externas — Cinemeta, TMDB, ZapZap, Carnaval, Ligeirinho, playlist e relay HLS — reaproveitam conexões TCP/TLS por host, eliminando DNS + handshake (1–4 RTTs, dezenas a centenas de ms) por chamada. Os erros de transporte são convertidos em `URLError` para manter a semântica do `urlopen` anterior; o relay valida cada salto de redirecionamento.
-- **Compressão gzip** (nível 5, limiar 1 KB) das respostas JSON/HTML quando o cliente envia `Accept-Encoding: gzip` — corta em ~90% o tamanho de payloads grandes de metadados.
-- **Falha-rápida (circuito)** no Cinemeta e no TMDB: após uma falha de rede, as chamadas seguintes retornam em menos de 1 ms durante 8 s em vez de prender a thread no timeout.
-- **Cache de servidor das playlists relayed** (2 s, com coalescência; corpos acima de 256 KB não são retidos) — o header `no-store` entregue ao cliente não muda.
-- **Home renderizada uma vez por origem** e `sort_keys` desligado no JSON.
-- **Executores dimensionados** (fontes 5/8, metadados 4) e `heavy_gate` de 5 para não descartar trabalho sob rajadas, com 8 threads WSGI reservando espaço para health, estáticos e relay.
-- **Warm-up de boot** (`KYDRA_WARMUP=1`) e **Python 3.14** no Render.
-- **Cache em disco de busca e metadados** (`KYDRA_DISK_CACHE=1`, ativo no `render.yaml`): Cinemeta/TMDB, metadados por ID das fontes e buscas de catálogo são persistidos em SQLite (`app/services/diskcache.py`, `/tmp/kydra_cache.sqlite3`) por 6–24 h atrás dos caches em memória — um reinício do processo (deploy, crash, suspensão) não refaz as chamadas externas do zero. Só grava acertos (falhas nunca são persistidas), só valores JSON estáveis (nunca URLs de stream, que expiram em minutos) e qualquer falha de disco degrada silenciosamente para o cache em memória. Desligado por padrão fora do Render.
-- Benchmark reproduzível: `PYTHONPATH=. python scripts/benchmark.py`.
+A banda de saída do Render inclui respostas HTTP do addon e dados enviados pelo serviço à internet; mesmo com os vídeos servidos diretamente pelas fontes, ela não é zero. O Blueprint desativa sondas de boot e os endpoints de diagnóstico (inclusive `force=1`), aplica limites por IP e globais às rotas do addon e mantém o cache de metadados/catálogos. A página, o manifest e os metadados válidos usam ETag e gzip quando aceito; os arquivos estáticos têm cache de um dia. Imagens grandes não usadas foram removidas. `/`, `/manifest.json` e `/static/` também têm limite próprio: 90 por IP e 300 no total por minuto, configuráveis por `KYDRA_PUBLIC_RATE_LIMIT` e `KYDRA_PUBLIC_GLOBAL_RATE_LIMIT`. `/health` fica fora desses limites. Para investigar fontes, habilite `KYDRA_STATUS=1` apenas enquanto necessário: consultas ao status podem fazer chamadas aos provedores.
 
-## Organização
+**Limites para usuários:** em cada janela móvel de 60 segundos, por IP, são permitidas 12 consultas a `/stream/` e 45 a `/meta/` e `/catalog/` juntas. No total, as três rotas aceitam até 480 por minuto por processo em condições normais, caindo para 240 quando a aplicação detecta saturação. O excesso recebe HTTP 429 com `Retry-After` e não inicia trabalho nas fontes. `/health` não é limitado. IPs compartilhados (por exemplo, pessoas na mesma rede ou operadora) compartilham o limite: caso haja bloqueio de uso legítimo, ajuste `KYDRA_STREAM_RATE_LIMIT` e `KYDRA_METADATA_RATE_LIMIT` no painel. Os limites globais são ajustáveis por `GLOBAL_RATE_LIMIT_IDLE` e `KYDRA_GLOBAL_RATE_LIMIT`, respectivamente. Estes valores são ponto de partida, não capacidade medida ou garantia de estabilidade; acompanhe 429, 503 e latência antes de alterá-los.
 
-- `app/routes.py`: contrato HTTP do Stremio e página inicial.
-- `app/providers/registry.py`: registro das fontes.
-- `app/providers/zapptv/`: pasta exclusiva da primeira fonte, exibida como **ZapZap**.
-  - `adapter.py`: adaptação ao contrato interno.
-  - `reference/`: cliente e schema de referência da fonte (imports ajustados para o pacote).
-- `app/providers/carnaval/`: fonte, exibida como **Carnaval**, com identificação por título e reprodução direta.
-- `app/providers/ligeirinho/`: fonte somente de streams, exibida como **🏃 Ligeirinho 🏃**. Usa os IDs IMDb da busca do Cinemeta e consulta `addon.fastcine.cc/c/<chave>/stream/...` diretamente, sem busca ou metadados próprios. A chave pode ser trocada pela variável `LIGEIRINHO_KEY` (`c:xxxxxxxx`, `v:xxxxxxxx` ou apenas `xxxxxxxx`).
-- `app/providers/bike/`: fonte somente de streams, exibida como **🚲 Bike 🚲**. Consome o addon BXStreams (`https://bxteam.cloud`) por ID IMDb direto, sem busca nem metadados próprios; os cartões promocionais da origem são descartados. A origem limita 10 buscas por minuto por IP (429 e depois 403 por 600 s): o cliente espaça as consultas em 6 segundos, respeita o `Retry-After`, entra em cooldown ao ser bloqueado e guarda cada resposta por 2 minutos para reabrir o mesmo título sem gastar cota.
-- `app/providers/live/`: catálogo de canais ao vivo, normalização da playlist e streams HLS.
-- `app/services/`: metadados externos e formatação dos streams.
-- `app/templates/`: página inicial.
-- `tests/`: testes isolados, sem acesso a fontes externas; os testes de cada fonte ficam em `tests/providers/<fonte>/`.
+Buscas de catálogo reutilizam dados de cada fonte por 3 minutos em memória (`KYDRA_CATALOG_TTL`, limitado de 30 a 3600 segundos). Com cache em disco habilitado, resultados persistidos podem ser reutilizados por até 6 horas, portanto o catálogo pode demorar a refletir mudanças. A busca em andamento é compartilhada, mas URLs de reprodução continuam sem cache de resposta, pois podem expirar ou conter credenciais. Pedidos com `HEAD` para recursos caros não acionam as fontes.
 
-Para incluir outra fonte, crie uma pasta exclusiva `app/providers/<fonte>/` com seu adaptador e seus arquivos de suporte, e uma pasta correspondente em `tests/providers/<fonte>/`. No adaptador, implemente `prefix`, `search(kind, query)`, `meta(kind, resid)` e `streams(kind, resid, season, episode)` e registre-a em `registry.py`. Para oferecer streams a partir de IDs IMDb, implemente `streams_for_id(kind, identifier)` para fontes com suporte direto a IMDb ou `streams_for_imdb(kind, metadata, season, episode)` para fontes que dependem de metadados do Cinemeta. Fontes somente de streams podem omitir busca e metadados e definir `prefix = None`. Os identificadores devem ter prefixo único e ID numérico; fontes de TV ao vivo podem usar slugs estáveis. A primeira integração oferece metadados, episódios e links de reprodução disponíveis para acesso não VIP; suas rotas de busca não são anunciadas no manifest. Séries são agrupadas conforme a fonte as entrega (uma entrada por temporada). Os streams usam links diretos, redirecionadores ou relay do terceiro, com URLs de curta duração e cabeçalhos via `proxyHeaders` quando necessários. Não são cacheados pelo Kydra. A fonte externa pode limitar ou bloquear títulos, e a reprodução depende do cliente e da disponibilidade dos servidores terceiros; não foi testada em um player neste ambiente. A fonte Carnaval também resolve metadados, detalhes e episódios por identificadores; sua busca própria não é anunciada no manifest. Para IDs IMDb de outros catálogos, procura filmes e séries pelos títulos do Cinemeta e alternativas do TMDB, e retorna apenas correspondências únicas, episódios identificados e opções não marcadas como VIP ou prévia. Como não depende de ID IMDb direto, a identificação é heurística; títulos ambíguos são descartados. Os streams são diretos e incluem cabeçalhos via `behaviorHints.proxyHeaders`; isso exige um player compatível e pode falhar no Stremio Web ou em versões do Nuvio que não apliquem esses cabeçalhos. Sua busca foi consultada externamente, mas a reprodução real não foi verificada neste ambiente. Na primeira, títulos de outros catálogos usam metadados do Cinemeta e busca por títulos alternativos do TMDB quando configurado; variantes próximas só são aceitas com confirmação por ano ou imagem. Filmes e a primeira temporada são conferidos pelo ano quando disponível. Com a chave TMDB, a identificação também pode funcionar quando o Cinemeta estiver indisponível. Esse casamento é heurístico e pode falhar, por exemplo quando o título está em outro idioma. O comportamento real depende da disponibilidade da fonte e precisa ser validado em ambiente com acesso a ela; falhas de busca/reprodução retornam listas vazias.
+Essas medidas **reduzem** o tráfego, mas não impõem nem garantem ficar abaixo da franquia mensal: os limites são locais ao processo, reiniciam no deploy e não medem todos os bytes de rede ou vários serviços/instâncias. Monitore **Metrics → Outbound Bandwidth** e **Billing** no Render, configure alertas e, se necessário, proteção de borda, uma franquia maior ou menos acessos. Ativar cache externo também gera tráfego; cache SQLite do plano gratuito é efêmero. A franquia e as consequências do excesso dependem do plano e da cobrança: consulte [a documentação do Render](https://render.com/docs/outbound-bandwidth#monthly-included-bandwidth).
 
-## Canais ao vivo
+O addon rejeita origens de navegador não autorizadas no manifest e nas rotas de catálogo, metadados e streams. As origens reconhecidas incluem Stremio Web, Nuvio Web e localhost; aplicativos nativos sem `Origin` e webviews com `Origin: null` continuam aceitos. Se um cliente legítimo usar outra origem, acrescente-a em `KYDRA_ALLOWED_ADDON_ORIGINS`, separada por vírgulas (por exemplo, `https://cliente.exemplo`), e faça novo deploy. Isso impede leitura direta por páginas externas em navegadores comuns, **não autentica o aplicativo**: cabeçalhos podem ser forjados e clientes sem Origin são aceitos. Os provedores devolvem URLs de vídeo diretas; depois de entregues ao cliente, o Kydra não controla o uso dessas URLs em outros players. Uma restrição real de reprodução exige suporte de autenticação/vínculo no próprio provedor ou um sistema de mídia controlado por você; fazer proxy de vídeo pelo Render consumiria a franquia rapidamente.
 
-A fonte de canais ao vivo lê uma playlist M3U, remove marcadores de qualidade dos nomes, deduplica entradas e gera IDs `kydratv:<slug>`. O manifest não publica catálogo `tv`, portanto não cria prateleira nem inicia buscas de canais; as rotas de metadados e reprodução continuam disponíveis para IDs conhecidos em `/meta/tv/` e `/stream/tv/`.
+## Rotas e controles
 
-A playlist fica em cache por cinco minutos por worker. Se uma atualização temporária falhar, o último catálogo válido continua disponível. Cada canal oferece apenas a opção **Compatibilidade**, usando um relay HLS interno do Kydra Web. O relay aplica o `User-Agent` exigido pela origem e reescreve variantes, segmentos, chaves e demais URIs das playlists para que o player não dependa diretamente das restrições da origem.
+- `/` — status, instalação e indicação da quantidade de fontes configuradas.
+- `/manifest.json` — manifest Stremio.
+- `/meta/<tipo>/<id>.json` — metadados IMDb ou da fonte identificada.
+- `/stream/<tipo>/<id>.json` — resolve streams da fonte configurada, sem pausa global.
+- `/health` — verificação simples de disponibilidade do processo.
+- `/status.json` — diagnóstico de carga, pools, caches, disjuntores e fontes configuradas. Pode ser desativado com `KYDRA_STATUS=0`.
 
-O relay aceita hosts de mídia configurados em `LIVE_RELAY_ALLOWED_HOSTS` (padrão: `zuply.top`) e IPs públicos alcançados por redirecionamento, somente nas portas 80/443. IPs privados, loopback e portas incomuns são bloqueados. Para incluir um CDN legítimo, informe os hosts separados por vírgula. As rotas `/hls/` também têm limite de requisições e bloqueio de `HEAD`. Não há cartões de doação nem rótulos de terceiros nas respostas.
+As buscas de catálogo ficam habilitadas por padrão e podem ser desativadas por ambiente. Rotas de metadados e streams têm limites locais, respostas de streams usam `no-store` e os recursos do protocolo mantêm CORS para compatibilidade.
 
-## Privacidade e segurança
+## Código e testes
 
-Os arquivos da integração estão no repositório a pedido. **A página usa nomes fictícios para as fontes**, mas isso não torna a integração secreta: quem tiver acesso ao repositório pode ler o código, e clientes do Stremio podem ver os URLs de mídia/imagens retornados. A rota de streams é pública e pode ser acionada por terceiros. Use um repositório privado se necessário, nunca inclua credenciais pessoais ou arquivos de sessão no Git, e consulte os termos e direitos de uso das fontes. Na primeira fonte, os resultados não incluem streams marcados VIP ou previews; nenhuma tentativa é feita para contornar acesso pago. As opções de filmes e séries e a página mostram ⚡ ZapZap ⚡, 🎭 Carnaval 🎭, 🏃 Ligeirinho 🏃 e 🚲 Bike 🚲; canais ao vivo não recebem nome fictício. A fonte Carnaval devolve URLs de mídia diretamente ao cliente, com os cabeçalhos necessários, sem proxy de mídia no servidor. O Ligeirinho devolve os links `https://addon.fastcine.cc/p/<token>.mp4` da fonte como vieram, sem proxy; os tokens expiram e são gerados de novo a cada consulta, por isso não são cacheados. A Bike devolve URLs MP4 diretas dos painéis da origem, também sem proxy; os links rotam entre consultas e são mantidos no cache curto de 2 minutos da fonte. Nos canais ao vivo, a única opção exposta usa o relay do próprio Kydra Web, que busca a mídia no backend.
+- `app/providers/zapptv/` — adaptador ZappTV, correspondência de metadados e cliente mínimo da API.
+- `app/providers/zapptv/reference/` — schema protobuf e bindings usados para decodificar as respostas da fonte.
+- `app/providers/carnavalflicks/` — cliente mínimo e adaptador CarnavalFlicks; usa metadados Cinemeta/TMDB, tenta 1080p via playback e mantém 720p como fallback gratuito quando a API não libera a qualidade superior.
+- `app/providers/poseidon/` — cliente FilmoQuiz (assinatura, AES-256-CBC, sessão de convidado e troca de domínio), correspondência conservadora, overlay de episódios e adaptador `🌊Poseidon🌊`.
+- `app/providers/registry.py` — registro das fontes ativas.
+- `app/routes.py` — manifest, metadados, busca opcional e streams.
+- `app/services/` — Cinemeta, caches, controles de carga, formatação e serviços auxiliares.
+- `tests/` — testes unitários com stubs/mocks; não fazem chamadas às APIs externas.
+- `scripts/benchmark.py` e `scripts/overload.py` — benchmarks com fontes falsas, sem acessar provedores reais.
 
-## Testes
+O cliente ZappTV cobre sessão de convidado, catálogo, detalhes, episódios e playback. O cliente CarnavalFlicks usa somente endpoints de busca, detalhe e playback de visitante; não inclui credenciais de conta, login ou criação/assinatura de URLs. O cliente FilmoQuiz assina as requisições com as chaves do kit, abre sessão de convidado e limita a superfície aos endpoints usados (`/comm/init`, `/SearchV2`, `/Detail`); o token nunca aparece em log ou status. Em todas as fontes, uma qualidade/URL só é retornada quando a própria API fornece uma URL HTTP(S) utilizável; o addon não fabrica nem assina links de mídia. O documento `docs/pesquisa-otimizacao-backend.md` permanece como registro histórico e pode citar outras integrações que não estão ativas.
 
-```sh
-python -m unittest discover -s tests -v
-```
+### Economia de banda
 
+O addon negocia Brotli (`br`) ou gzip com o cliente e respeita os pesos de
+`Accept-Encoding`; sem suporte anunciado, envia a resposta normal. As versões
+comprimidas de HTML/JSON em cache e de CSS/JavaScript são reutilizadas. Brotli
+usa qualidade moderada para não sobrecarregar o processador; gzip usa nível 9
+nas respostas preparadas. Respostas dinâmicas reduzem o esforço sob saturação.
+`Vary` e ETags permitem revalidação sem retransmitir o conteúdo. O cliente HTTP
+também solicita Brotli ou gzip dos provedores compatíveis, preservando cabeçalhos
+explícitos e pedidos com `Range`. Imagens já comprimidas e streams não são
+recomprimidos; URLs de streams continuam sem cache público devido à expiração
+de tokens. A economia real depende dos clientes, provedores e padrão de uso;
+não é possível eliminar todo o tráfego. Veja `docs/pesquisa-banda.md`.
 
-## Desempenho e sobrecarga
+Para investigar qual categoria está gerando respostas HTTP grandes, configure
+`KYDRA_BANDWIDTH_METRICS=1` no ambiente do Render e faça um novo deploy. A cada
+cinco minutos com tráfego, os logs mostram requisições, bytes de corpo estimados,
+respostas 304, bytes por codificação e respostas sem tamanho conhecido por categoria (imagens,
+catálogo, metadados, streams etc.). Não são registrados IPs, URLs, buscas ou
+IDs. A medição é por processo e não inclui cabeçalhos, TLS, transferência sem
+`Content-Length` nem tráfego iniciado pelo serviço; compare-a com o painel do
+Render. Remova a variável para desligar o diagnóstico.
 
-O manifest anuncia somente `meta` e `stream`, com `catalogs: []`: o addon não cria prateleiras próprias nem recebe buscas enquanto o usuário digita. Rotas de catálogo antigas respondem imediatamente com lista vazia por padrão (`ENABLE_CATALOGS=False`), inclusive para clientes que ainda conservem um manifest antigo. Os streams continuam resolvendo itens abertos a partir de outros catálogos; a lista final é reordenada por conteúdo — dublado antes de neutro antes de legendado e, dentro de cada grupo, maior qualidade primeiro — sem privilegiar nenhuma fonte (empates mantêm a ordem de chegada: ZapZap, Carnaval, Ligeirinho e Bike). Toda lista de streams não vazia — filmes, séries e canais ao vivo — traz a entrada **💛 Apoie o projeto** em segundo lugar, logo após o primeiro stream, apontando para o Discord do projeto (`https://discord.gg/yZqpxb8X3J`); respostas vazias continuam vazias. Metadados IMDb combinados usam cache de 30 segundos; metadados de fonte por ID são cacheados por 10 minutos e anunciados com validade de 5 minutos ao cliente. Fontes, metadados e tarefas idênticas em andamento continuam limitados por executores por processo. Cinemeta e TMDB são consultados em paralelo; a requisição aguarda metadados por até 10 segundos e fontes por até 25 segundos. Tarefas de rede já iniciadas podem continuar depois da resposta, e timeouts de socket não garantem a duração total. O Kydra não guarda links de reprodução. No Render Free, no máximo três requisições de metadados/streams são admitidas simultaneamente, preservando capacidade para health, estáticos e relay; as demais recebem HTTP 503 e `Retry-After: 2`. Caches e limites são em memória, por processo; com `KYDRA_DISK_CACHE=1` a busca e os metadados também ficam em disco e sobrevivem ao reinício (URLs de stream nunca são cacheadas). Isso reduz carga de busca e memória duplicada, mas não elimina a latência de fontes externas.
+Respostas JSON usam UTF-8 compacto, inclusive para clientes que não negociam
+compressão. Buscas completas e não vazias permitem cache **privado** por 30
+segundos e revalidação por ETag; buscas parciais/vazias e links de reprodução
+não são armazenados em cache HTTP. O resultado e a economia dependem do cliente
+respeitar esses cabeçalhos.
 
-## Proteção HTTP
-
-As rotas de streams, metadados e relay HLS têm limites locais por IP e por processo, e a página recebe cabeçalhos de segurança. `HEAD` nesses recursos é bloqueado para não executar chamadas às fontes. Respostas de streams usam `Cache-Control: no-store`; playlists do relay também usam `no-store`, enquanto segmentos podem ser cacheados por quatro horas. O CORS dos recursos Stremio permanece aberto para compatibilidade. O código e as chaves da integração devem ficar em repositório privado e variáveis de ambiente, respectivamente.
-
-O limite em memória é **por processo**, não compartilhado entre processos ou instâncias; reinícios apagam os contadores. O Blueprint usa um worker, então os limites locais valem para esse processo. Se você escalar horizontalmente, cada instância terá seus próprios caches e contadores. Não substitui um WAF/rate limit distribuído (por exemplo na borda ou com armazenamento compartilhado), nem impede engenharia reversa: manifest, recursos e URLs retornadas aos clientes podem ser inspecionados. Para controlar acesso de verdade seria necessária autenticação própria por usuário, compatível com a instalação no Stremio.
-
-`TRUST_PROXY_HOPS=1` está configurado no Blueprint Render para usar o endereço encaminhado pelo proxy mais próximo. Em outros ambientes, deixe ausente (padrão `0`) a menos que exista um proxy confiável configurado; valores incorretos permitem falsificar IP ou agrupar usuários. Ajuste os limites em `app/__init__.py` se necessário. O health check permanece público e sem limitação.
+Arquivos da página com hash do conteúdo usam cache longo; URLs sem hash mantêm
+a política anterior. PNGs foram recomprimidos sem perda de pixels nem mudança
+de formato. A pesquisa e limitações estão em `docs/pesquisa-banda.md`.

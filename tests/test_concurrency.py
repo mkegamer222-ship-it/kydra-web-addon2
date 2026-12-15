@@ -18,7 +18,9 @@ class ConcurrentServerTest(unittest.TestCase):
     def test_threaded_worker_serves_health_while_source_is_blocked(self):
         root = Path(__file__).resolve().parents[1]
         render_yaml = (root / 'render.yaml').read_text()
-        self.assertIn('--worker-class gthread --workers 1 --threads 8 --timeout 60', render_yaml)
+        # O teste guarda o essencial: gthread, um worker e tempo por
+        # requisição definido.
+        self.assertIn('--worker-class gthread --workers 1 --threads 16 --timeout 60', render_yaml)
         self.assertIn('--worker-tmp-dir /dev/shm', render_yaml)
         self.assertIn('--keep-alive 65', render_yaml)
         with tempfile.TemporaryDirectory() as directory:

@@ -1,1 +1,1 @@
-"""Integrações de fontes isoladas do protocolo Stremio."""
+"""Namespace para futuras integrações opcionais de fontes Stremio."""

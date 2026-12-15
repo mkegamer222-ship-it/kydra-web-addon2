@@ -1,9 +1,9 @@
-from .bike.adapter import Bike
-from .carnaval.adapter import Carnaval
-from .ligeirinho.adapter import Ligeirinho
-from .live.adapter import LiveChannels
-from .zapptv.adapter import SourceOne
+"""Registro das fontes Stremio carregadas por padrão."""
+from .carnavalflicks import CarnavalFlicksSource
+from .poseidon import PoseidonSource
+from .zapptv import ZappTVSource
 
 
 def get_sources():
-    return [SourceOne(), Carnaval(), Ligeirinho(), Bike(), LiveChannels()]
+    """Retorna as fontes ativas: ZappTV, CarnavalFlicks e FilmoQuiz."""
+    return [ZappTVSource(), CarnavalFlicksSource(), PoseidonSource()]
