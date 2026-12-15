@@ -1,15 +1,26 @@
-import importlib
 import json
 from pathlib import Path
+import tomllib
 
 from app import create_app
 
 
 def test_vercel_entrypoint_and_configuration():
     config = json.loads(Path('vercel.json').read_text())
-    assert config['rewrites'] == [{'source': '/(.*)', 'destination': '/api/index'}]
-    assert config['functions']['api/index.py']['includeFiles'] == 'app/**'
-    assert importlib.import_module('api.index').app is not None
+    pyproject = tomllib.loads(Path('pyproject.toml').read_text())
+    assert pyproject['tool']['vercel']['entrypoint'] == 'wsgi:app'
+    assert 'rewrites' not in config
+    assert config['functions']['wsgi.py']['includeFiles'] == 'app/**'
+    from wsgi import app
+    assert app is not None
+
+
+def test_public_static_matches_flask_assets():
+    source = Path('app/static')
+    public = Path('public/static')
+    for path in source.rglob('*'):
+        if path.is_file():
+            assert (public / path.relative_to(source)).read_bytes() == path.read_bytes()
 
 
 def test_vercel_routes_and_https_links(monkeypatch):
@@ -24,3 +35,4 @@ def test_vercel_routes_and_https_links(monkeypatch):
     manifest = client.get('/manifest.json', headers=headers)
     assert manifest.status_code == 200
     assert manifest.json['logo'].startswith('https://example.vercel.app/')
+    assert client.get('/not-a-route', headers=headers).status_code == 404
